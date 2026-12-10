@@ -249,7 +249,7 @@ pip install lupa
 python tests/run.py
 ```
 
-Bump `## Version` in `DailyXPBar.toc` on every change to the addon's files (`DailyXPBar` folder): `/dxp diag` shows the version, which tells which version is loaded in game. A change to the tests, the CI or the documentation alone doesn't need a new version. Until the first version is merged into `main`, versions stay 1.0.x: only the last number goes up.
+Bump `## Version` in `DailyXPBar.toc` on every change to the addon's files (`DailyXPBar` folder): `/dxp diag` shows the version, which tells which version is loaded in game. A change to the tests, the CI or the documentation alone doesn't need a new version. Versions follow [semantic versioning](https://semver.org/): the last number goes up for a fix (1.0.3), the middle one for a new feature (1.1.0), the first one for an incompatible change (2.0.0).
 
 ### Release
 
