@@ -1,0 +1,17 @@
+# Python (test runner)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Release archives
+*.zip
+
+# Built by scripts/package.sh
+dist/

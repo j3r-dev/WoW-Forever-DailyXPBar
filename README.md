@@ -1,0 +1,286 @@
+<p align="center"><img src="media/logo.png" alt="DailyXPBar logo" width="160"></p>
+
+# DailyXPBar — today's XP bar for WoW Forever
+
+An addon for **World of Warcraft: Forever** that replaces the default experience bar with a bar that:
+
+- shows your **progress through the level** as a percentage;
+- colors the **XP gained today** differently;
+- shows the available **rested XP**.
+
+Current version: **1.0.2**. Available in English and French (used automatically on a French client).
+
+---
+
+## Installation
+
+| | |
+|---|---|
+| Game | World of Warcraft: Forever 1.60.1 (interface number `16001`) |
+| Folder | `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\DailyXPBar\` |
+
+Download `DailyXPBar-<version>.zip` from the [releases](https://github.com/j3r-dev/WoW-Forever-DailyXPBar/releases) and extract it into `Interface\AddOns`, which gives `Interface\AddOns\DailyXPBar\DailyXPBar.toc`. Then restart the game.
+
+From the source code: copy the `DailyXPBar` folder of this repository into `Interface\AddOns`.
+
+When updating, a `/reload` is enough if only `.lua` files changed. If `DailyXPBar.toc` changed (new files or saved variables, for instance), restart the game.
+
+---
+
+## What the bar shows
+
+The bar represents the current level, from 0% on the left to 100% on the right:
+
+```
+|██████████████████▓▓▓▓▓▓▓▓▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░░░░░|
+ ^ XP before today       ^ gained   ^ rested  ^ still to earn
+   (purple)                today      (blue)    (dark background)
+                           (green)
+```
+
+- **Ticks**: a thin translucent line every 10% helps to estimate progress at a glance. The lines go under the text.
+- **Rested**: the blue zone starts at the current XP and covers the available rested XP, without going past the end of the bar.
+- **Level up during the day**: the bar starts again from zero, and the whole filled part is green.
+- **XP disabled**: DailyXPBar hides itself and Blizzard's bar comes back, until XP is enabled again.
+- **Max level**: DailyXPBar becomes inactive on the character. Blizzard's bars come back and the chat says so when the level is reached. A character logging in at the max level isn't affected at all: DailyXPBar doesn't need to be disabled for it.
+
+**Text on the bar** (percentages truncated to one decimal):
+
+| Situation | Text |
+|---|---|
+| No XP gained yet today | `Lvl 23 — 35.2%` |
+| XP gained today | `Lvl 23 — 47.3% (+12.1% today)` |
+| Level(s) gained today | `Lvl 24 — 23.4% (+1 lvl today)` |
+| With rested XP | `… · rested 25.0%` (can go over 100%) |
+
+**Tooltip on hover**:
+
+```
+Today's XP
+Level 24 (start of day: level 23)
+XP: 5,850 / 25,000 (23.4%)
+Gained today: 14,210 XP
+Left to level 25: 19,150 XP
+Rested XP: 6,250 XP (25.0% of the level)
+You are resting.
+New day at 05:00
+Right-click: settings
+```
+
+**The day** starts at the **daily server reset**, at the time given by the game. For European realms, that is 05:00 Paris time in winter and 06:00 in summer. The tooltip and `/dxp` show when the next day starts. The starting point is the character's state at the first login after the reset, or at the reset if the character is online. It is saved per character and kept across `/reload` and logouts. If the game doesn't provide the reset time, the day starts at midnight (computer time).
+
+---
+
+## Commands
+
+| Command | Effect |
+|---|---|
+| `/dxp` | Summary of the day in the chat |
+| `/dxp config` | Opens the settings (colors) |
+| `/dxp reset` | Resets today's XP to zero from now on |
+| `/dxp diag` | Compatibility and troubleshooting check (see below) |
+| `/dxp off` | Disables DailyXPBar until `/dxp on` or the next `/reload`, to see Blizzard's original bars |
+| `/dxp on` | Enables DailyXPBar again |
+
+At the max level, DailyXPBar is inactive: only `/dxp config` and `/dxp diag` work.
+
+---
+
+## Settings
+
+**Right-click on the bar**, `/dxp config`, or **Options > AddOns > DailyXPBar**. The settings let you choose the color of each zone of the bar:
+
+| Setting | Default color | Transparency (fixed) |
+|---|---|---|
+| XP before today | purple | opaque |
+| XP gained today | green | opaque |
+| Rested XP | blue | translucent (45%) |
+| Background (still to earn) | black | semi-transparent (50%) |
+
+- Clicking a color opens the game's color picker, and the bar changes live. "Cancel" goes back to the previous color.
+- The **Defaults** button of the settings restores the original colors.
+- The transparency of each zone is fixed, because the color picker of the game's settings doesn't offer one.
+- Colors are shared by all the characters of the account.
+
+---
+
+## Troubleshooting
+
+`/dxp diag` first prints the version loaded in game, then one line per check, with `OK` or `PROBLEM`:
+
+- **XP, rested, level**: the values are readable, that is, not hidden by Midnight's "secret values" restrictions, which also apply in Forever.
+- **Max level and XP disabled**: the matching functions exist.
+- **Settings menu**: it is registered in the game's settings. Otherwise, the default colors are used.
+- **Day start**: the time of the next daily reset is known (`C_DateAndTime.GetSecondsUntilDailyReset`). Otherwise, midnight is used.
+- **Blizzard bar**: Blizzard's bar is found, and the check tells which container shows XP.
+
+The following lines are for information. For each Blizzard container, they give what it shows, its position and its transparency, and how many of its elements are invisible or hidden by DailyXPBar. The last line tells where DailyXPBar sits and which container it hides, or that it is disabled (`/dxp off`) or inactive (max level).
+
+If a check fails at load, a message suggests typing `/dxp diag`; there is no message at the max level, where DailyXPBar is inactive. The addon then carries on as best it can:
+- an unreadable value is shown as `?`;
+- if Blizzard's bar can't be found, DailyXPBar sits at the bottom center of the screen.
+
+To show Lua errors: `/console scriptErrors 1`. This is a game setting, not a custom script.
+
+---
+
+## How it works
+
+### Integration with Blizzard's bars
+
+Reference code: `Blizzard_StatusTrackingBar`, `forever` branch of the public [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source) repository.
+
+- **Two containers**: Blizzard spreads its bars (XP, reputation, honor...) over `MainStatusTrackingBarContainer` and `SecondaryStatusTrackingBarContainer`. Each container has its own bar of each type, a frame and dividers; its `shownBarIndex` field tells which bar is shown.
+- **In Forever, XP has the lowest priority**: when a reputation is tracked, it takes the main container (on top), and XP moves to the secondary one (just above the action bar).
+- **Placement**: DailyXPBar is anchored to the corners of the container showing XP, whose content is made invisible. It therefore follows its position, including after a move in Edit Mode.
+  - If no container shows XP (transition, or XP left out by Blizzard), DailyXPBar goes on an empty container without hiding anything.
+  - If both containers are busy, it sits just above the secondary one.
+- **Edit Mode**: DailyXPBar hides itself and Blizzard's bars come back, so that they can be moved.
+- **Updates**: when Blizzard changes a bar (`ApplyPendingBarToShow`), DailyXPBar moves on the next frame, then checks again 1.5 s later, once the fades are over.
+
+**Pitfalls found, to keep in mind**:
+
+1. **Never change the transparency of the containers themselves.** Blizzard uses it for its fades. With a container at 0, it skips the fade but still waits for its end before assigning the bars, and the reputation no longer appears.
+2. **Only hide the content** (bars, frame, dividers), and set it back to alpha **1**, never to a value read before hiding: at game launch, it reads 0.
+3. **On every update, set back to 1 any invisible element of the containers DailyXPBar doesn't hide.** Without this, the reputation stayed invisible when tracked after launching the game without a tracked reputation. The exact cause was never found: an in-game trace showed that no other code sets these elements to 0.
+
+### Max level
+
+At the max level, DailyXPBar goes to sleep until the end of the session: it unregisters its events, cancels its timer and no longer changes Blizzard's bars. Its hooks on Blizzard's code can't be removed, so they return at once.
+
+- **Detection**: `IsPlayerAtEffectiveMaxLevel()`; if the function doesn't exist, `UnitLevel("player") >= GetMaxLevelForPlayerExpansion()`. `UnitXPMax` is not used: it can read 0 for a moment when entering the world.
+- **Level reached during the session**: Blizzard's bars are given back at once and again 1.5 s later, once Blizzard has rearranged its bars, then a chat message says DailyXPBar is inactive.
+- **Login at the max level**: DailyXPBar falls asleep on its first update, before changing anything, without a message. It saves no data.
+- **XP disabled** (`IsXPUserDisabled`) is not the max level: the player can enable XP again, so DailyXPBar keeps listening and only hides itself.
+
+### Saved data
+
+Account-wide settings (`## SavedVariables: DailyXPBarSettings`), colors in the `AARRGGBB` format of the game's settings. Only `RRGGBB` is used; an invalid value goes back to the default color.
+
+```lua
+DailyXPBarSettings = {
+  colorBefore     = "ff94008c", -- XP before today (purple)
+  colorToday      = "ff1acc4d", -- XP gained today (green)
+  colorRested     = "ff0063e0", -- rested XP (blue)
+  colorBackground = "ff000000", -- background (black)
+}
+```
+
+The settings use the game's native `Settings` API: `RegisterVerticalLayoutCategory`, `RegisterAddOnSetting` and `CreateColorSwatch`.
+
+Character data (`## SavedVariablesPerCharacter: DailyXPBarDB`):
+
+```lua
+DailyXPBarDB = {
+  dayEnd     = 1796875200,   -- end of the day: next reset (2026-12-10 04:00 UTC), in time() seconds
+  startLevel = 23,           -- level at the start of the day
+  startXP    = 9325,         -- XP in the level at the start of the day
+  gainedXP   = 14210,        -- XP gained since the start of the day
+  lastLevel  = 24,           -- last known state (to compute gains)
+  lastXP     = 5850,
+  lastMaxXP  = 25000,
+}
+```
+
+### Calculation rules
+
+Notation: `xp = UnitXP("player")`, `max = UnitXPMax("player")`, `lvl = UnitLevel("player")`, `rested = GetXPExhaustion() or 0`.
+
+- **New day**: when `time()` reaches `dayEnd`, the starting point becomes the current state, `gainedXP` goes back to 0 and `dayEnd` moves to the next reset. This is checked at load, on every update, and by a timer set to `dayEnd`. `dayEnd` is `time() + C_DateAndTime.GetSecondsUntilDailyReset()`, rounded to the minute; failing that, the next midnight.
+- **Total**: at the same level, `gain = xp - lastXP`; at a higher level, `gain = (lastMaxXP - lastXP) + xp`.
+  - A negative gain at the same level is a transient state while levelling up: it is ignored, without updating the last state.
+  - If several levels are gained at once, the total is approximate.
+- **Consistency when entering the world**: if the level or XP are below the starting point (restored character), a new starting point is created.
+- **Zones** (as a fraction of the bar):
+
+| Situation | Purple | Green | Blue (rested) |
+|---|---|---|---|
+| `lvl == startLevel` | `startXP / max` | `(xp - startXP) / max` | `min(rested, max - xp) / max` |
+| `lvl > startLevel` | `0` | `xp / max` | `min(rested, max - xp) / max` |
+
+- **Ticks**: 9 white textures at 25% opacity, placed at `width × i / 10` on the text frame (above the fills, `ARTWORK` layer under the text in `OVERLAY`). Their thickness is rounded to a whole number of screen pixels (`PixelUtil.GetNearestPixelSize`, at least 1). They are moved when the bar changes size (`OnSizeChanged`) and checked on every redraw.
+
+### Events
+
+`PLAYER_XP_UPDATE`, `PLAYER_LEVEL_UP`, `UPDATE_EXHAUSTION`, `PLAYER_UPDATE_RESTING`, `DISABLE_XP_GAIN`, `ENABLE_XP_GAIN` and `UPDATE_FACTION` trigger an update **delayed by 0.3 s**. The delay groups events that come close together and lets the state settle while levelling up. Events are registered carefully: an event unknown to the client doesn't prevent loading. At the max level, all events are unregistered (see [Max level](#max-level)).
+
+---
+
+## Development
+
+```
+WoW-Forever-DailyXPBar/
+├── README.md
+├── LICENSE
+├── .github/workflows/
+│   └── build.yml             ← CI: tests, zip, GitHub release
+├── scripts/
+│   └── package.sh            ← builds the addon zip in dist/
+├── media/
+│   ├── DailyXPBar.jpeg       ← original logo (1024 × 1024)
+│   └── logo.png              ← logo of this README
+├── DailyXPBar/               ← folder to copy into Interface\AddOns
+│   ├── DailyXPBar.toc        ← metadata and load order of the files
+│   ├── Icon.tga              ← icon in the game's AddOns list (64 × 64, transparent)
+│   ├── Locales/
+│   │   ├── enUS.lua          ← English strings (default)
+│   │   └── frFR.lua          ← French translation
+│   ├── Core.lua              ← shared state, careful API reads, number formatting
+│   ├── Data.lua              ← the day and its saved data
+│   ├── Bar.lua               ← the bar: fills, ticks, colors, text, tooltip
+│   ├── BlizzardBars.lua      ← placement over Blizzard's bars, Edit Mode
+│   ├── Options.lua           ← settings panel
+│   ├── Diagnostics.lua       ← /dxp diag
+│   └── Main.lua              ← update loop, max level, /dxp commands, events
+└── tests/                    ← tests outside the game (simulated WoW API)
+    ├── run.py
+    ├── wowmock.lua
+    └── test_dailyxpbar.lua
+```
+
+The files share the addon table (`local ADDON_NAME, ns = ...`) and only create the globals WoW requires: the saved variables, the `/dxp` command and the `DailyXPBarFrame` frame.
+
+**Translations**: every displayed string is in `Locales/enUS.lua`. A translation is a file that only applies on its client language (`GetLocale()`) and replaces the strings it defines; missing strings stay in English. Add the file to `DailyXPBar.toc` after `enUS.lua`.
+
+**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), Edit Mode, tracked reputation, missing Blizzard bar, color settings, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
+
+```bash
+pip install lupa
+python tests/run.py
+```
+
+Bump `## Version` in `DailyXPBar.toc` on every change to the addon's files (`DailyXPBar` folder): `/dxp diag` shows the version, which tells which version is loaded in game. A change to the tests, the CI or the documentation alone doesn't need a new version. Until the first version is merged into `main`, versions stay 1.0.x: only the last number goes up.
+
+### Release
+
+The [Build](.github/workflows/build.yml) workflow runs the tests and builds the zip on every push and pull request. The zip is attached to the run, as `DailyXPBar-<version>-<branch>.zip` in its artifacts. It contains the `DailyXPBar` folder and the license. `<branch>` is the branch name, normalized: lowercase, `a-z` and `0-9` kept, anything else turned into `-`, cut to its first 8 characters (`feature/Max-Level` gives `feature`). The zip of a release has no suffix: `DailyXPBar-<version>.zip`.
+
+To publish a version:
+
+1. Set the version in `## Version` of `DailyXPBar.toc` and in "Current version" at the top of this README.
+2. Merge into `main`, then tag and push the tag: `git tag v1.0.2 && git push origin v1.0.2`.
+3. The workflow checks that the tag matches both versions, then creates the GitHub release with the zip.
+4. Upload this zip to CurseForge.
+
+To build the zip locally (committed files only): `scripts/package.sh` writes `dist/DailyXPBar-<version>-<branch>.zip` for the current branch, and `scripts/package.sh ""` writes the release zip, without suffix.
+
+### Still to verify in game
+
+- [ ] With more rested XP than XP left in the level, the blue zone stops at the end of the bar.
+- [ ] Midnight doesn't reset the green zone.
+- [ ] After the reset (05:00), while online or at the first login, the green zone starts again from zero.
+- [ ] Max level: `/dump UnitXP("player"), UnitXPMax("player"), IsPlayerAtEffectiveMaxLevel(), GetMaxLevelForPlayerExpansion()` on a max-level character gives `true` for the third value, or the character's level for the fourth one.
+- [ ] Max level reached: the bar goes away, Blizzard's bars come back, and the chat says DailyXPBar is inactive.
+
+---
+
+## Ideas
+
+- Configurable size, position and transparency; text color; ticks that can be turned off or made stronger.
+- XP history per day, XP per hour, estimated time to the next level.
+
+---
+
+## License
+
+[MIT](LICENSE)

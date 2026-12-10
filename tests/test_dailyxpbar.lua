@@ -1,0 +1,669 @@
+local M = dofile(TEST_DIR .. "/wowmock.lua")
+M.ADDON_DIR = ADDON_DIR
+
+local passed, failed = 0, 0
+local function check(cond, msg)
+    if cond then passed = passed + 1 else failed = failed + 1; print("FAIL: " .. msg) end
+end
+local function eq(actual, expected, msg)
+    check(actual == expected, ("%s\n    expected: %s\n    actual:   %s"):format(msg, tostring(expected), tostring(actual)))
+end
+local function near(actual, expected, msg)
+    check(type(actual) == "number" and math.abs(actual - expected) < 1e-9,
+        ("%s (expected %s, actual %s)"):format(msg, tostring(expected), tostring(actual)))
+end
+local function contains(list, needle, msg)
+    for _, line in ipairs(list) do if line:find(needle, 1, true) then passed = passed + 1; return end end
+    failed = failed + 1
+    print("FAIL: " .. msg .. "\n    looked for: " .. needle .. "\n    in:         " .. table.concat(list, " | "))
+end
+local function color(c, r, g, b, a, msg)
+    check(type(c) == "table" and math.abs(c[1] - r) < 0.01 and math.abs(c[2] - g) < 0.01
+        and math.abs(c[3] - b) < 0.01 and c[4] == a,
+        ("%s (expected %s %s %s %s, actual %s)"):format(msg, r, g, b, a,
+            type(c) == "table" and table.concat({ tostring(c[1]), tostring(c[2]), tostring(c[3]), tostring(c[4]) }, " ") or "nothing"))
+end
+local function xpEvent(W) W.fire("PLAYER_XP_UPDATE", "player"); W.advance(1) end
+
+-- Content of a container fully invisible, or back to its original alpha.
+local function contentHidden(W, c, msg)
+    local a = W.contentAlphas(c)
+    check(a.frame == 0 and a.rep == 0 and a.xp == 0 and a.divider == 0,
+        ("%s (frame %s, reputation %s, xp %s, divider %s)"):format(msg, a.frame, a.rep, a.xp, a.divider))
+end
+local function contentVisible(W, c, msg)
+    local a = W.contentAlphas(c)
+    check(a.frame == 1 and a.rep == 1 and a.xp == 1 and a.divider == 1,
+        ("%s (frame %s, reputation %s, xp %s, divider %s)"):format(msg, a.frame, a.rep, a.xp, a.divider))
+end
+-- Lines printed by the last /dxp diag (from its header on).
+local function lastDiag(W)
+    local start = 1
+    for i, line in ipairs(W.printed) do
+        if line:find("DailyXPBar|r", 1, true) and line:find("diagnostic", 1, true) then start = i end
+    end
+    local out = {}
+    for i = start, #W.printed do out[#out + 1] = W.printed[i] end
+    return out
+end
+-- The alpha of the containers themselves is left to Blizzard's fades.
+local function containersUntouched(W, msg)
+    eq(W.container().setAlphaCalls, nil, msg .. ": main container alpha never changed")
+    eq(W.secondary().setAlphaCalls, nil, msg .. ": secondary container alpha never changed")
+end
+
+-- 1. First login of the day ------------------------------------------------------
+local W = M.newWorld()
+W.login()
+eq(W.text(), "Lvl 23 — 37.3%", "login: text without today's gain")
+check(W.bar():IsShown(), "login: bar shown")
+contentHidden(W, W.container(), "login: Blizzard's bar invisible")
+contentVisible(W, W.secondary(), "login: secondary container untouched")
+containersUntouched(W, "login")
+eq(W.bar().points[1][2], W.container(), "login: sits on Blizzard's bar")
+check(W.bar().level > W.container().level, "login: above Blizzard's bar")
+local rested, today, before = W.fills()
+near(before, 0.373, "login: purple zone")
+near(today, 0.373, "login: empty green zone (= purple)")
+near(rested, 0.373, "login: no rested zone")
+eq(W.db().dayEnd, W.at(2026, 12, 10, 5), "login: day lasts until the next reset (05:00)")
+eq(#W.printed, 0, "login: no compatibility message")
+
+-- 2. XP gain ------------------------------------------------------------------------
+W.state.xp = 12345
+xpEvent(W)
+eq(W.text(), "Lvl 23 — 49.3% (+12.0% today)", "gain: text")
+rested, today, before = W.fills()
+near(before, 0.373, "gain: purple zone unchanged")
+near(today, 0.4938, "gain: green zone")
+eq(W.db().gainedXP, 3020, "gain: total")
+
+-- 3. Rested XP ---------------------------------------------------------------------
+W.state.rested = 6250
+W.fire("UPDATE_EXHAUSTION"); W.advance(1)
+eq(W.text(), "Lvl 23 — 49.3% (+12.0% today) · rested 25.0%", "rested: text")
+rested = W.fills()
+near(rested, (12345 + 6250) / 25000, "rested: blue zone")
+W.state.rested = 50000 -- more than what is left in the level
+W.fire("UPDATE_EXHAUSTION"); W.advance(1)
+rested = W.fills()
+near(rested, 1, "rested: blue zone capped at the end of the bar")
+check(W.text():find("rested 200.0%", 1, true) ~= nil, "rested: percentage not capped (" .. W.text() .. ")")
+W.state.rested = 6250
+W.fire("UPDATE_EXHAUSTION"); W.advance(1)
+
+-- 4. Level up, with a transient state (new XP, old level) ----------------------------
+W.state.xp = 5850
+W.fire("PLAYER_XP_UPDATE", "player"); W.advance(1)
+eq(W.db().gainedXP, 3020, "level up: transient state ignored")
+W.state.level = 24
+W.fire("PLAYER_LEVEL_UP", 24); W.fire("PLAYER_XP_UPDATE", "player"); W.advance(1)
+eq(W.db().gainedXP, 3020 + (25000 - 12345) + 5850, "level up: total after levelling")
+eq(W.text(), "Lvl 24 — 23.4% (+1 lvl today) · rested 25.0%", "level up: text")
+rested, today, before = W.fills()
+eq(before, 0, "level up: no purple zone")
+near(today, 0.234, "level up: everything is green")
+
+-- 5. Tooltip --------------------------------------------------------------------------
+W.state.resting = true
+local tip = W.hover()
+eq(tip[1], "Today's XP", "tooltip: title")
+eq(tip[2], "Level 24 (start of day: level 23)", "tooltip: level")
+eq(tip[3], "XP: 5,850 / 25,000 (23.4%)", "tooltip: XP")
+eq(tip[4], "Gained today: 21,525 XP", "tooltip: gained")
+eq(tip[5], "Left to level 25: 19,150 XP", "tooltip: left")
+eq(tip[6], "Rested XP: 6,250 XP (25.0% of the level)", "tooltip: rested")
+eq(tip[7], "You are resting.", "tooltip: resting")
+eq(tip[8], "New day at 05:00", "tooltip: next reset")
+eq(tip[9], "Right-click: settings", "tooltip: right-click hint")
+W.state.xp = 6000
+xpEvent(W)
+contains(W.env.GameTooltip.lines, "XP: 6,000 / 25,000", "tooltip: updated while hovering")
+W.bar().scripts.OnLeave(W.bar())
+W.state.resting = false
+
+-- 6. /reload the same day --------------------------------------------------------------
+local saved = M.deepcopy(W.db())
+local W2 = M.newWorld({ savedDB = saved, now = W.now, state = W.state })
+W2.login()
+eq(W2.text(), W.text(), "reload: same display")
+eq(W2.db().gainedXP, saved.gainedXP, "reload: total kept")
+
+-- 7. Login the next day ------------------------------------------------------------------
+local W3 = M.newWorld({ savedDB = M.deepcopy(W.db()), now = W.now + 86400, state = W.state })
+W3.login()
+eq(W3.text(), "Lvl 24 — 24.0% · rested 25.0%", "next day: no gain today yet")
+eq(W3.db().gainedXP, 0, "next day: total reset")
+eq(W3.db().dayEnd, W3.at(2026, 12, 11, 5), "next day: lasts until the following reset")
+
+-- 8. Daily reset during the session (05:00) ---------------------------------------------
+-- Midnight no longer starts a new day.
+local W4 = M.newWorld({ now = W.at(2026, 12, 9, 23, 59) })
+W4.login()
+eq(W4.db().dayEnd, W4.at(2026, 12, 10, 5), "reset: the day ends at the next reset")
+W4.state.xp = 10000
+xpEvent(W4)
+W4.advance(120)
+check(W4.text():find("today", 1, true) ~= nil, "reset: midnight doesn't reset today's gain")
+-- Just before the reset, same day; just after, a new day without any event.
+W4.now = W4.at(2026, 12, 10, 4, 59)
+W4.advance(30)
+check(W4.text():find("today", 1, true) ~= nil, "reset: 04:59, still the same day")
+W4.advance(60)
+eq(W4.db().dayEnd, W4.at(2026, 12, 11, 5), "reset: new day until the following reset")
+eq(W4.text(), "Lvl 23 — 40.0%", "reset: today's gain back to zero")
+W4.advance(86400)
+eq(W4.db().dayEnd, W4.at(2026, 12, 12, 5), "reset: the timer is set again every day")
+
+-- Login before the reset, after a day started the day before: same day.
+local W4b = M.newWorld({ savedDB = M.deepcopy(W4.db()), now = W4.at(2026, 12, 12, 3, 0), state = W4.state })
+W4b.login()
+eq(W4b.db().dayEnd, W4.at(2026, 12, 12, 5), "reset: login at 03:00, previous day still running")
+
+-- Without the game's reset information: back to midnight.
+local W4c = M.newWorld({ noResetApi = true, now = W.at(2026, 12, 9, 23, 59) })
+W4c.login()
+eq(W4c.db().dayEnd, W4c.at(2026, 12, 10, 0), "no reset API: the day ends at midnight")
+W4c.slash("diag")
+contains(lastDiag(W4c), "Day start (GetSecondsUntilDailyReset): |cffff3333PROBLEM|r (function missing: using midnight, next at 00:00", "no reset API: diag")
+
+-- 9. /dxp, /dxp reset, /dxp diag ---------------------------------------------------------
+W.slash("")
+contains(W.lastPrints(4), "|cff1acc4dDailyXPBar|r: Lvl 24 — 24.0% (+1 lvl today)", "/dxp: summary")
+contains(W.lastPrints(4), "Gained today: 21,675 XP (start of day: level 23)", "/dxp: gained today")
+contains(W.lastPrints(4), "New day at 05:00", "/dxp: next reset time")
+contains(W.lastPrints(4), "Commands: /dxp config, /dxp reset, /dxp diag, /dxp off, /dxp on", "/dxp: help")
+W.slash(" RESET ")
+eq(W.text(), "Lvl 24 — 24.0% · rested 25.0%", "/dxp reset: gain back to zero")
+eq(W.db().gainedXP, 0, "/dxp reset: total back to zero")
+contains(W.lastPrints(1), "today's starting point set to the current state.", "/dxp reset: message")
+W.slash("diag")
+local diag = lastDiag(W)
+eq(diag[1], "|cff1acc4dDailyXPBar|r: diagnostics (version test)", "diag: header with the version")
+for _, line in ipairs(diag) do check(not line:find("PROBLEM", 1, true), "diag: " .. line) end
+contains(diag, "XP (UnitXP / UnitXPMax): |cff33ff33OK|r (6,000 / 25,000)", "diag: XP")
+contains(diag, "Rested XP (GetXPExhaustion): |cff33ff33OK|r (6,250)", "diag: rested")
+contains(diag, "Level (UnitLevel): |cff33ff33OK|r (24, max 60)", "diag: level")
+contains(diag, "Max level (IsPlayerAtEffectiveMaxLevel): |cff33ff33OK|r (no)", "diag: max level")
+contains(diag, "XP disabled (IsXPUserDisabled): |cff33ff33OK|r (no)", "diag: XP disabled")
+contains(diag, "Blizzard bar (MainStatusTrackingBarContainer): |cff33ff33OK|r (found)", "diag: Blizzard bar")
+contains(diag, "Day start (GetSecondsUntilDailyReset): |cff33ff33OK|r (daily reset, next at 05:00 (in ", "diag: day start")
+contains(diag, "XP location (StatusTrackingBarInfo): |cff33ff33OK|r (main container)", "diag: XP location")
+contains(diag, "Main container: |cff33ff33OK|r (XP, shown, alpha 1.0, x 364 y 0)", "diag: main container")
+contains(diag, "Secondary container: |cff33ff33OK|r (nothing, shown, alpha 1.0, x 364 y 17)", "diag: secondary container")
+contains(diag, "DailyXPBar: |cff33ff33OK|r (on the main container, hidden content: main container)", "diag: placement")
+contains(diag, "Shown bar (main): |cff33ff33OK|r (visible, alpha 0.0 (effective 0.0), 1189 x 14, strata LOW)", "diag: main container's shown bar")
+contains(diag, "Content (main): |cff33ff33OK|r (5 elements, 5 invisible, 5 hidden by DailyXPBar)", "diag: main content hidden")
+contains(diag, "Content (secondary): |cff33ff33OK|r (5 elements, 0 invisible, 0 hidden by DailyXPBar)", "diag: secondary content untouched")
+
+-- 10. Secret values ---------------------------------------------------------------------
+local W5 = M.newWorld()
+W5.secretFields.xp = true
+W5.secretFields.rested = true
+W5.login()
+eq(W5.text(), "Lvl 23 — ?%", "secret: bar shows ?")
+check(W5.bar():IsShown(), "secret: bar still shown")
+contains(W5.printed, "compatibility problem detected, type /dxp diag", "secret: message at load")
+local count = 0
+for _, line in ipairs(W5.printed) do if line:find("compatibility problem", 1, true) then count = count + 1 end end
+W5.fire("PLAYER_ENTERING_WORLD", false, false); W5.advance(5)
+local count2 = 0
+for _, line in ipairs(W5.printed) do if line:find("compatibility problem", 1, true) then count2 = count2 + 1 end end
+eq(count2, count, "secret: message shown only once")
+W5.slash("diag")
+contains(lastDiag(W5), "XP (UnitXP / UnitXPMax): |cffff3333PROBLEM|r (secret value)", "secret: diag XP")
+contains(lastDiag(W5), "Rested XP (GetXPExhaustion): |cffff3333PROBLEM|r (secret value)", "secret: diag rested")
+local tip5 = W5.hover()
+eq(tip5[2], "XP unreadable: type /dxp diag for details.", "secret: tooltip")
+W5.slash("reset")
+contains(W5.lastPrints(1), "can't reset, XP unreadable", "secret: reset refused")
+
+-- 11. XP disabled / max level ---------------------------------------------------------------
+-- XP disabled by the player: hidden until XP is enabled again.
+W.state.disabled = true
+W.fire("DISABLE_XP_GAIN"); W.advance(1)
+check(not W.bar():IsShown(), "XP disabled: bar hidden")
+contentVisible(W, W.container(), "XP disabled: Blizzard's bar visible")
+W.slash("")
+contains(W.lastPrints(2), "XP not tracked (XP gain disabled).", "XP disabled: /dxp")
+W.state.disabled = false
+W.fire("ENABLE_XP_GAIN"); W.advance(1)
+check(W.bar():IsShown(), "XP enabled again: bar shown again")
+
+local INACTIVE = "inactive on this character: max level reached."
+local function countPrinted(W, text)
+    local n = 0
+    for _, line in ipairs(W.printed) do if line:find(text, 1, true) then n = n + 1 end end
+    return n
+end
+
+-- Max level reached during the session: Blizzard's bars come back, a message,
+-- then DailyXPBar stops (UnitXPMax reads 0 at the max level).
+local Wm = M.newWorld({ state = { level = 59, xp = 200000, max = 209800 } })
+Wm.login()
+check(Wm.bar():IsShown(), "level 59: bar shown")
+contentHidden(Wm, Wm.container(), "level 59: Blizzard's XP bar invisible")
+local db59 = M.deepcopy(Wm.db())
+Wm.state.level, Wm.state.xp, Wm.state.max, Wm.state.atMax = 60, 0, 0, true
+Wm.fire("PLAYER_LEVEL_UP", 60); Wm.fire("PLAYER_XP_UPDATE", "player"); Wm.advance(1)
+check(not Wm.bar():IsShown(), "max level reached: bar hidden")
+contentVisible(Wm, Wm.container(), "max level reached: Blizzard's bars back")
+eq(countPrinted(Wm, INACTIVE), 1, "max level reached: one message")
+-- Blizzard rearranges its bars: given back once more after its fades.
+local repBarM = Wm.container().bars[W.BarsEnum.Reputation]
+repBarM:SetAlpha(0)
+Wm.advance(1)
+eq(repBarM.alpha, 1, "max level reached: Blizzard's bars given back after the fades")
+-- Then nothing: events, Blizzard's bar changes, Edit Mode and daily resets are ignored.
+repBarM:SetAlpha(0)
+Wm.fire("UPDATE_FACTION")
+Wm.showBars(W.BarsEnum.Reputation, W.BarsEnum.None)
+Wm.env.EventRegistry:TriggerEvent("EditMode.Enter")
+Wm.env.EventRegistry:TriggerEvent("EditMode.Exit")
+Wm.advance(3 * 86400)
+eq(repBarM.alpha, 0, "asleep: Blizzard's bars left alone")
+check(not Wm.bar():IsShown(), "asleep: bar stays hidden")
+local registered, pending = 0, 0
+for _, frames in pairs(Wm.eventFrames) do registered = registered + #frames end
+for _, t in ipairs(Wm.timers) do if not t.cancelled then pending = pending + 1 end end
+eq(registered, 0, "asleep: no event registered")
+eq(pending, 0, "asleep: no timer left")
+eq(countPrinted(Wm, INACTIVE), 1, "asleep: no other message")
+-- Commands: only the settings and the diagnostics still work.
+Wm.slash("")
+contains(Wm.lastPrints(1), INACTIVE, "asleep: /dxp")
+Wm.slash("reset")
+contains(Wm.lastPrints(1), INACTIVE, "asleep: /dxp reset")
+eq(Wm.db().startXP, db59.startXP, "asleep: /dxp reset leaves the data alone")
+Wm.slash("on")
+contains(Wm.lastPrints(1), INACTIVE, "asleep: /dxp on")
+check(not Wm.bar():IsShown(), "asleep: /dxp on doesn't show the bar")
+Wm.slash("config")
+eq(Wm.openedCategory, Wm.registeredCategory:GetID(), "asleep: /dxp config opens the settings")
+Wm.slash("diag")
+contains(lastDiag(Wm), "Max level (IsPlayerAtEffectiveMaxLevel): |cff33ff33OK|r (yes)", "asleep: diag max level")
+contains(lastDiag(Wm), "DailyXPBar: |cff33ff33OK|r (inactive (max level reached))", "asleep: diag")
+
+-- Logging in at the max level: Blizzard's bars never touched, no message, no data.
+local Wl = M.newWorld({ contentAlphaAtLogin = 0.42, mainShows = W.BarsEnum.None,
+    state = { level = 60, xp = 0, max = 0, atMax = true } })
+Wl.login()
+Wl.advance(3 * 86400)
+check(not Wl.bar():IsShown(), "login at max level: bar hidden")
+for _, c in ipairs({ Wl.container(), Wl.secondary() }) do
+    local a = Wl.contentAlphas(c)
+    check(a.frame == 0.42 and a.rep == 0.42 and a.xp == 0.42 and a.divider == 0.42,
+        "login at max level: Blizzard's bars never touched")
+end
+eq(#Wl.printed, 0, "login at max level: no message")
+eq(next(Wl.db()), nil, "login at max level: no data saved")
+Wl.slash("")
+contains(Wl.lastPrints(1), INACTIVE, "login at max level: /dxp")
+
+-- Max level only known on the second pass when entering the world: Blizzard's
+-- bars given back, without the message meant for reaching the max level.
+local Wl2 = M.newWorld({ state = { level = 60, xp = 0, max = 209800, atMax = false } })
+Wl2.fire("ADDON_LOADED", "DailyXPBar")
+Wl2.fire("PLAYER_LOGIN")
+Wl2.fire("PLAYER_ENTERING_WORLD", true, false)
+contentHidden(Wl2, Wl2.container(), "max level known late: Blizzard's XP bar hidden at first")
+Wl2.state.atMax = true
+Wl2.advance(5)
+check(not Wl2.bar():IsShown(), "max level known late: bar hidden")
+contentVisible(Wl2, Wl2.container(), "max level known late: Blizzard's bars given back")
+eq(countPrinted(Wl2, INACTIVE), 0, "max level known late: no message")
+
+-- At the max level, a compatibility problem doesn't matter: no message at login.
+local Ws = M.newWorld({ state = { level = 60, atMax = true } })
+Ws.secretFields.xp = true
+Ws.login()
+eq(#Ws.printed, 0, "max level, secret XP: no compatibility message")
+
+-- Without IsPlayerAtEffectiveMaxLevel: level compared with GetMaxLevelForPlayerExpansion.
+local W6 = M.newWorld({ noAtMaxApi = true, state = { level = 60, maxLevel = 60 } })
+W6.login()
+check(not W6.bar():IsShown(), "max level (GetMaxLevelForPlayerExpansion fallback): bar hidden")
+W6.slash("")
+contains(W6.lastPrints(1), INACTIVE, "max level (GetMaxLevelForPlayerExpansion fallback): inactive")
+
+-- UnitXPMax reading 0 for a moment when entering the world isn't the max level.
+local Wt = M.newWorld({ state = { level = 30, xp = 0, max = 0 } })
+Wt.fire("ADDON_LOADED", "DailyXPBar")
+Wt.fire("PLAYER_LOGIN")
+Wt.fire("PLAYER_ENTERING_WORLD", true, false)
+check(not Wt.bar():IsShown(), "XP max at 0 when entering the world: bar hidden for now")
+Wt.state.xp, Wt.state.max = 1000, 30000
+Wt.advance(5)
+check(Wt.bar():IsShown(), "XP max at 0 when entering the world: bar shown on the second pass")
+eq(countPrinted(Wt, INACTIVE), 0, "XP max at 0 when entering the world: not inactive")
+
+-- 12. Edit Mode ---------------------------------------------------------------------------
+W.env.EditModeManagerFrame:Show()
+W.env.EventRegistry:TriggerEvent("EditMode.Enter")
+check(not W.bar():IsShown(), "Edit Mode: DailyXPBar hidden")
+contentVisible(W, W.container(), "Edit Mode: Blizzard's bar visible")
+W.env.EditModeManagerFrame:Hide()
+W.env.EventRegistry:TriggerEvent("EditMode.Exit")
+check(W.bar():IsShown(), "leaving Edit Mode: DailyXPBar shown again")
+contentHidden(W, W.container(), "leaving Edit Mode: Blizzard's bar invisible")
+
+-- 13. Tracked reputation: in Forever, it takes the main container and XP moves
+--     to the secondary container ---------------------------------------------------------
+local E = W.BarsEnum
+W.showBars(E.Reputation, E.Experience)
+eq(W.bar().points[1][2], W.secondary(), "reputation: DailyXPBar follows XP into the secondary container")
+contentVisible(W, W.container(), "reputation: reputation bar visible in the main container")
+contentHidden(W, W.secondary(), "reputation: Blizzard's XP bar invisible")
+check(W.bar():IsShown(), "reputation: DailyXPBar shown")
+W.slash("diag")
+contains(lastDiag(W), "XP location (StatusTrackingBarInfo): |cff33ff33OK|r (secondary container)", "reputation: diag")
+-- Blizzard transition (fades): for a moment, no container shows XP.
+W.showBars(E.None, E.None)
+eq(W.bar().points[1][2], W.secondary(), "transition: DailyXPBar stays put")
+check(W.bar():IsShown(), "transition: DailyXPBar still shown")
+-- Reputation no longer tracked: XP is back in the main container.
+W.showBars(E.Experience, E.None)
+eq(W.bar().points[1][2], W.container(), "untracked: DailyXPBar back in the main container")
+contentHidden(W, W.container(), "untracked: Blizzard's XP bar invisible")
+contentVisible(W, W.secondary(), "untracked: secondary container restored")
+
+-- XP left out by Blizzard: reputation takes the main container and XP is shown
+-- nowhere. DailyXPBar goes on the empty container without hiding anything.
+W.showBars(E.Reputation, E.None)
+eq(W.bar().points[1][2], W.secondary(), "XP left out: DailyXPBar on the empty container")
+eq(W.bar().points[1][1], "TOPLEFT", "XP left out: on the container, not above")
+contentVisible(W, W.container(), "XP left out: reputation visible")
+contentVisible(W, W.secondary(), "XP left out: nothing hidden")
+check(W.bar():IsShown(), "XP left out: DailyXPBar shown")
+W.slash("diag")
+contains(lastDiag(W), "XP location (StatusTrackingBarInfo): |cff33ff33OK|r (not shown by Blizzard)", "XP left out: diag")
+contains(lastDiag(W), "Main container: |cff33ff33OK|r (reputation, shown", "XP left out: diag main container")
+contains(lastDiag(W), "DailyXPBar: |cff33ff33OK|r (on the secondary container, hidden content: none)", "XP left out: diag placement")
+
+-- Both containers busy (reputation + honor): above the secondary one.
+W.showBars(E.Reputation, E.Honor)
+eq(W.bar().points[1][1], "BOTTOMLEFT", "containers busy: DailyXPBar above")
+eq(W.bar().points[1][2], W.secondary(), "containers busy: above the secondary container")
+eq(W.bar().height, 17, "containers busy: same height as the bars")
+contentVisible(W, W.container(), "containers busy: reputation visible")
+contentVisible(W, W.secondary(), "containers busy: honor visible")
+W.slash("diag")
+contains(lastDiag(W), "DailyXPBar: |cff33ff33OK|r (above the secondary container, hidden content: none)", "containers busy: diag placement")
+
+-- Safety net: bars changed without the hook, caught by UPDATE_FACTION.
+W.showBars(E.Experience, E.None)
+W.container().shownBarIndex, W.secondary().shownBarIndex = E.Reputation, E.Experience
+W.fire("UPDATE_FACTION"); W.advance(1)
+eq(W.bar().points[1][2], W.secondary(), "UPDATE_FACTION: DailyXPBar moved")
+contentVisible(W, W.container(), "UPDATE_FACTION: reputation visible")
+W.showBars(E.Experience, E.None)
+eq(W.bar().points[1][2], W.container(), "back to normal: main container")
+contentHidden(W, W.container(), "back to normal: Blizzard's XP bar invisible")
+containersUntouched(W, "reputation")
+
+-- /dxp off and /dxp on: compare with Blizzard's original display.
+W.slash("off")
+check(not W.bar():IsShown(), "/dxp off: DailyXPBar hidden")
+contentVisible(W, W.container(), "/dxp off: Blizzard's bar restored")
+contains(W.lastPrints(1), "disabled until /dxp on", "/dxp off: message")
+xpEvent(W)
+check(not W.bar():IsShown(), "/dxp off: stays hidden after an XP gain")
+W.slash("diag")
+contains(lastDiag(W), "DailyXPBar: |cff33ff33OK|r (disabled (/dxp on to re-enable)", "/dxp off: diag")
+contains(lastDiag(W), "Content (main): |cff33ff33OK|r (5 elements, 0 invisible, 0 hidden by DailyXPBar)", "/dxp off: diag content restored")
+W.slash("on")
+check(W.bar():IsShown(), "/dxp on: DailyXPBar shown again")
+contentHidden(W, W.container(), "/dxp on: Blizzard's bar invisible again")
+contains(W.lastPrints(1), "re-enabled", "/dxp on: message")
+
+-- Reputation already tracked at login.
+local W12 = M.newWorld({ mainShows = E.Reputation, secondaryShows = E.Experience })
+W12.login()
+eq(W12.bar().points[1][2], W12.secondary(), "reputation at login: on the secondary container")
+contentVisible(W12, W12.container(), "reputation at login: reputation visible")
+contentHidden(W12, W12.secondary(), "reputation at login: Blizzard's XP invisible")
+
+-- Game launched without a tracked reputation, then a reputation tracked (bug
+-- seen in game): at launch, the alpha of the container's elements reads 0;
+-- "restoring" it left the reputation invisible.
+local W14 = M.newWorld({ contentAlphaAtLogin = 0 })
+W14.login()
+contentHidden(W14, W14.container(), "launch without reputation: Blizzard's XP invisible")
+W14.showBars(E.Reputation, E.Experience)
+contentVisible(W14, W14.container(), "launch without reputation: reputation visible once tracked")
+contentHidden(W14, W14.secondary(), "launch without reputation: Blizzard's XP invisible in the secondary")
+W14.showBars(E.Experience, E.None)
+W14.showBars(E.Reputation, E.Experience)
+contentVisible(W14, W14.container(), "launch without reputation: reputation visible when tracked again")
+
+-- Other code sets the reputation bar to 0: DailyXPBar sets it back to 1 on the
+-- next update.
+local repBar = W14.container().bars[E.Reputation]
+repBar:SetAlpha(0)
+W14.fire("UPDATE_FACTION"); W14.advance(1)
+contentVisible(W14, W14.container(), "other code: reputation visible again")
+
+-- Blizzard's information missing: fall back to the main container.
+local W13 = M.newWorld({ noBarInfo = true })
+W13.login()
+eq(W13.bar().points[1][2], W13.container(), "no StatusTrackingBarInfo: on the main container")
+contains(W13.printed, "compatibility problem detected", "no StatusTrackingBarInfo: message at load")
+W13.slash("diag")
+contains(lastDiag(W13), "XP location (StatusTrackingBarInfo): |cffff3333PROBLEM|r (information missing)", "no StatusTrackingBarInfo: diag")
+
+-- 14. Blizzard's bar not found ----------------------------------------------------------
+local W7 = M.newWorld({ noContainer = true })
+W7.login()
+check(W7.bar():IsShown(), "no Blizzard bar: bar shown")
+eq(W7.bar().points[1][1], "BOTTOM", "no Blizzard bar: bottom center")
+eq(W7.bar().width, 800, "no Blizzard bar: default width")
+contains(W7.printed, "compatibility problem detected", "no Blizzard bar: message at load")
+W7.slash("diag")
+contains(lastDiag(W7), "Blizzard bar (MainStatusTrackingBarContainer): |cffff3333PROBLEM|r (not found)", "no Blizzard bar: diag")
+contains(lastDiag(W7), "DailyXPBar: |cff33ff33OK|r (fallback position (bottom of the screen), hidden content: none)", "no Blizzard bar: diag placement")
+
+-- 15. Event unknown to the client ---------------------------------------------------------
+local ok, err = pcall(function()
+    local W8 = M.newWorld({ unknownEvents = { DISABLE_XP_GAIN = true, ENABLE_XP_GAIN = true } })
+    W8.login()
+    return W8
+end)
+check(ok, "unknown event: the addon still loads (" .. tostring(err) .. ")")
+
+-- 16. Rounding ------------------------------------------------------------------------------
+local W9 = M.newWorld({ state = { xp = 24999, max = 25000 } })
+W9.login()
+eq(W9.text(), "Lvl 23 — 99.9%", "rounding: never 100.0% before the level")
+local W10 = M.newWorld({ state = { xp = 1234567, max = 2000000 } })
+W10.login()
+local tip10 = W10.hover()
+eq(tip10[3], "XP: 1,234,567 / 2,000,000 (61.7%)", "thousands separator")
+
+-- 17. Inconsistent data at login (restored character) -------------------------------------
+local W11 = M.newWorld({ savedDB = { dayEnd = W.at(2026, 12, 10, 5), startLevel = 30, startXP = 100,
+    gainedXP = 500, lastLevel = 30, lastXP = 600, lastMaxXP = 30000 } })
+W11.login()
+eq(W11.db().startLevel, 23, "inconsistent: new starting point")
+eq(W11.db().gainedXP, 0, "inconsistent: total back to zero")
+
+-- 18. Color settings (Options > AddOns > DailyXPBar) ----------------------------------------
+local W15 = M.newWorld()
+W15.login()
+local col = W15.colors()
+color(col.before, 0.58, 0.00, 0.55, 1, "colors: purple by default")
+color(col.today, 0.10, 0.80, 0.30, 1, "colors: green by default")
+color(col.rested, 0.00, 0.39, 0.88, 0.45, "colors: translucent blue by default")
+color(col.background, 0, 0, 0, 0.5, "colors: semi-transparent background by default")
+for _, variable in ipairs({ "DAILYXPBAR_COLOR_BEFORE", "DAILYXPBAR_COLOR_TODAY",
+                            "DAILYXPBAR_COLOR_RESTED", "DAILYXPBAR_COLOR_BACKGROUND" }) do
+    local s = W15.settings[variable]
+    check(s ~= nil and s.swatch ~= nil and s.callback ~= nil, "settings: " .. variable .. " with a color picker")
+end
+eq(W15.settings.DAILYXPBAR_COLOR_TODAY.name, "XP gained today", "settings: English name")
+eq(W15.settings.DAILYXPBAR_COLOR_TODAY.swatch.tooltip, "XP gained since the daily reset.", "settings: English tooltip")
+eq(W15.registeredCategory and W15.registeredCategory.name, "DailyXPBar", "settings: Options > AddOns > DailyXPBar category")
+eq(W15.env.DailyXPBarSettings.colorToday, "ff1acc4d", "settings: default value saved")
+
+-- The player picks a color: the bar changes at once, the zone keeps its transparency.
+W15.settings.DAILYXPBAR_COLOR_TODAY:SetValue("ffffcc00")
+color(W15.colors().today, 1, 0.8, 0, 1, "settings: new color applied live")
+W15.settings.DAILYXPBAR_COLOR_RESTED:SetValue("ffff0000")
+color(W15.colors().rested, 1, 0, 0, 0.45, "settings: rested keeps its transparency")
+W15.settings.DAILYXPBAR_COLOR_BACKGROUND:SetValue("00336699") -- the format's alpha is ignored
+color(W15.colors().background, 0.2, 0.4, 0.6, 0.5, "settings: background keeps its transparency")
+
+-- Colors are kept on the next launch (account-wide settings).
+local W16 = M.newWorld({ savedSettings = M.deepcopy(W15.env.DailyXPBarSettings) })
+W16.login()
+color(W16.colors().today, 1, 0.8, 0, 1, "settings: color kept on the next launch")
+
+-- A damaged value goes back to the default color.
+local W17 = M.newWorld({ savedSettings = { colorBefore = "not a color", colorToday = 42 } })
+W17.login()
+color(W17.colors().before, 0.58, 0.00, 0.55, 1, "settings: damaged value replaced by the default purple")
+eq(W17.env.DailyXPBarSettings.colorToday, "ff1acc4d", "settings: damaged value fixed in the settings")
+
+-- /dxp config opens the category.
+W15.slash("config")
+eq(W15.openedCategory, W15.registeredCategory:GetID(), "/dxp config: opens Options > AddOns > DailyXPBar")
+W15.slash("diag")
+contains(lastDiag(W15), "Settings menu (Settings): |cff33ff33OK|r (Options > AddOns > DailyXPBar)", "diag: settings menu")
+
+-- Right-click on the bar: opens the settings; left-click: nothing.
+W15.openedCategory = nil
+W15.bar().scripts.OnMouseUp(W15.bar(), "LeftButton")
+eq(W15.openedCategory, nil, "left-click: doesn't open the settings")
+W15.bar().scripts.OnMouseUp(W15.bar(), "RightButton")
+eq(W15.openedCategory, W15.registeredCategory:GetID(), "right-click: opens Options > AddOns > DailyXPBar")
+-- Opening refused by the game (in combat, for instance): a message instead of an error.
+W15.env.Settings.OpenToCategory = function() error("blocked") end
+W15.bar().scripts.OnMouseUp(W15.bar(), "RightButton")
+contains(W15.lastPrints(1), "can't open the settings menu right now", "right-click refused: message")
+
+-- Without the Settings API: default colors, a clear message, the addon works.
+local W18 = M.newWorld({ noSettingsApi = true })
+W18.login()
+check(W18.bar():IsShown(), "no settings: bar shown")
+color(W18.colors().today, 0.10, 0.80, 0.30, 1, "no settings: default colors")
+W18.slash("config")
+contains(W18.lastPrints(1), "settings menu unavailable", "no settings: /dxp config explains")
+W18.slash("diag")
+contains(lastDiag(W18), "Settings menu (Settings): |cffff3333PROBLEM|r (Settings API missing)", "no settings: diag")
+
+-- 19. Ticks every 10%: discreet, below the text, following the width ------------------------
+local W19 = M.newWorld()
+W19.login()
+local ticks = W19.ticks()
+eq(#ticks, 9, "ticks: 9 lines for 10 segments")
+check(W19.bar().children[4].level > W19.bar().children[3].level, "ticks: above the fills")
+eq(ticks[1].layer, "ARTWORK", "ticks: below the text (OVERLAY layer)")
+color(ticks[1].color, 1, 1, 1, 0.25, "ticks: translucent white")
+W19.resize(1000)
+local function tickX(tick) return tick.points[1] and tick.points[1][4] end
+eq(tickX(ticks[1]), 100, "ticks: 10% of 1000")
+eq(tickX(ticks[5]), 500, "ticks: 50% of 1000")
+eq(tickX(ticks[9]), 900, "ticks: 90% of 1000")
+eq(#ticks[1].points, 2, "ticks: full height (top and bottom)")
+eq(ticks[1].width, 1, "ticks: 1 thick without PixelUtil")
+W19.resize(500)
+eq(tickX(ticks[3]), 150, "ticks: follow a width change")
+-- A new update without a size change doesn't move anything.
+ticks[3].points = {}
+W19.fire("PLAYER_XP_UPDATE", "player"); W19.advance(1)
+eq(#ticks[3].points, 0, "ticks: no needless repositioning")
+
+-- 20. French client: same texts as before the English version ------------------------------
+local F = M.newWorld({ locale = "frFR" })
+F.login()
+eq(F.text(), "Niv 23 — 37,3 %", "frFR: login text")
+F.state.xp, F.state.rested = 12345, 6250
+xpEvent(F)
+eq(F.text(), "Niv 23 — 49,3 % (+12,0 % aujourd'hui) · repos 25,0 %", "frFR: gain and rested")
+F.state.resting = true
+local ftip = F.hover()
+eq(ftip[1], "XP du jour", "frFR: tooltip title")
+eq(ftip[2], "Niveau 23 (début de journée : niveau 23)", "frFR: tooltip level")
+eq(ftip[3], "XP : 12 345 / 25 000 (49,3 %)", "frFR: tooltip XP")
+eq(ftip[4], "Gagné aujourd'hui : 3 020 XP", "frFR: tooltip gained")
+eq(ftip[5], "Reste avant le niveau 24 : 12 655 XP", "frFR: tooltip left")
+eq(ftip[6], "XP de repos : 6 250 XP (25,0 % du niveau)", "frFR: tooltip rested")
+eq(ftip[7], "Vous vous reposez.", "frFR: tooltip resting")
+eq(ftip[8], "Nouvelle journée à 05:00", "frFR: tooltip next reset")
+eq(ftip[9], "Clic droit : configuration", "frFR: tooltip right-click hint")
+F.bar().scripts.OnLeave(F.bar())
+F.state.xp, F.state.level = 1000, 24
+F.fire("PLAYER_LEVEL_UP", 24); xpEvent(F)
+eq(F.text(), "Niv 24 — 4,0 % (+1 niv aujourd'hui) · repos 25,0 %", "frFR: level up")
+F.slash("")
+contains(F.lastPrints(4), "|cff1acc4dDailyXPBar|r : Niv 24 — 4,0 % (+1 niv aujourd'hui)", "frFR: /dxp summary")
+contains(F.lastPrints(4), "Gagné aujourd'hui : 16 675 XP (début de journée : niveau 23)", "frFR: /dxp gained")
+contains(F.lastPrints(4), "Nouvelle journée à 05:00 (dans 13 h 59 min)", "frFR: /dxp next reset")
+contains(F.lastPrints(4), "Commandes : /dxp config, /dxp reset, /dxp diag, /dxp off, /dxp on", "frFR: /dxp help")
+F.slash("diag")
+local fdiag = lastDiag(F)
+eq(fdiag[1], "|cff1acc4dDailyXPBar|r : diagnostic (version test)", "frFR: diag header")
+contains(fdiag, "XP de repos (GetXPExhaustion) : |cff33ff33OK|r (6 250)", "frFR: diag rested")
+contains(fdiag, "Début de journée (GetSecondsUntilDailyReset) : |cff33ff33OK|r (reset quotidien, prochain à 05:00", "frFR: diag day start")
+contains(fdiag, "Conteneur principal : |cff33ff33OK|r (XP, affiché, transparence 1,0, x 364 y 0)", "frFR: diag main container")
+contains(fdiag, "Barre affichée (principal) : |cff33ff33OK|r (visible, transparence 0,0 (effective 0,0), 1189 x 14, strate LOW)", "frFR: diag shown bar")
+contains(fdiag, "Contenu (principal) : |cff33ff33OK|r (5 éléments, 5 invisibles, 5 masqués par DailyXPBar)", "frFR: diag content")
+contains(fdiag, "DailyXPBar : |cff33ff33OK|r (sur le conteneur principal, contenu masqué : conteneur principal)", "frFR: diag placement")
+eq(F.settings.DAILYXPBAR_COLOR_TODAY.name, "XP gagnée aujourd'hui", "frFR: settings name")
+eq(F.settings.DAILYXPBAR_COLOR_TODAY.swatch.tooltip, "XP gagnée depuis le reset quotidien.", "frFR: settings tooltip")
+local F2 = M.newWorld({ locale = "frFR" })
+F2.secretFields.xp = true
+F2.login()
+eq(F2.text(), "Niv 23 — ? %", "frFR: unreadable XP")
+contains(F2.printed, "problème de compatibilité détecté, tapez /dxp diag pour le détail.", "frFR: startup message")
+
+-- Any other client language falls back to English.
+local G = M.newWorld({ locale = "deDE" })
+G.login()
+eq(G.text(), "Lvl 23 — 37.3%", "deDE: English texts")
+
+-- 21. Translations: same keys and same placeholders as English --------------------------------
+local function loadLocale(file, locale, base)
+    local env = setmetatable({ GetLocale = function() return locale end }, { __index = _G })
+    local ns = { L = base }
+    M.loadAddonFile(ADDON_DIR .. "/Locales/" .. file, env, ns)
+    return ns.L
+end
+local function placeholders(text)
+    local out = {}
+    for spec in text:gmatch("%%[-%d.]*[%a%%]") do
+        if spec ~= "%%" then out[#out + 1] = spec end
+    end
+    return table.concat(out, " ")
+end
+local en = loadLocale("enUS.lua", "enUS")
+local fr = loadLocale("frFR.lua", "frFR", {})
+for key, text in pairs(en) do
+    if fr[key] == nil then
+        check(false, "frFR: missing key " .. key)
+    else
+        eq(placeholders(fr[key]), placeholders(text), "frFR: same placeholders for " .. key)
+    end
+end
+for key in pairs(fr) do
+    check(en[key] ~= nil, "frFR: key unknown in English " .. key)
+end
+
+-- 22. Icon of the AddOns list (## IconTexture): a TGA of the addon folder ----------------------
+local iconPath
+for line in io.lines(ADDON_DIR .. "/DailyXPBar.toc") do
+    iconPath = iconPath or line:match("^## IconTexture:%s*Interface\\AddOns\\DailyXPBar\\(.-)%s*$")
+end
+check(iconPath ~= nil, "icon: ## IconTexture in the addon folder")
+local iconFile = iconPath and io.open(ADDON_DIR .. "/" .. iconPath:gsub("\\", "/") .. ".tga", "rb")
+check(iconFile ~= nil, "icon: TGA file present")
+if iconFile then
+    local header = iconFile:read(18)
+    iconFile:close()
+    eq(header:byte(3), 2, "icon: uncompressed true-color TGA")
+    eq(("%dx%d"):format(header:byte(13) + header:byte(14) * 256, header:byte(15) + header:byte(16) * 256),
+        "64x64", "icon: 64 x 64")
+    eq(header:byte(17), 32, "icon: 32 bits, with transparency")
+end
+
+print(("%d checks passed, %d failed"):format(passed, failed))
+if failed > 0 then error("tests failed") end
