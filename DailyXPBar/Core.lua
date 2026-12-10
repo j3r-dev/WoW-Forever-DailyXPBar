@@ -4,6 +4,7 @@
 --   Locales/*.lua     displayed strings (ns.L)
 --   Core.lua          shared state, careful reads of the game API, number formatting
 --   Data.lua          the day and its saved data
+--   Pace.lua          XP pace over the last 30 minutes of play
 --   Bar.lua           DailyXPBar's own bar: fills, ticks, colors, text, tooltip
 --   BlizzardBars.lua  placement over Blizzard's status bars, Edit Mode
 --   Options.lua       settings panel (Options > AddOns > DailyXPBar)
@@ -15,7 +16,8 @@ local L = ns.L
 ns.ADDON_NAME = ADDON_NAME
 
 -- Saved variables, set when the addon is loaded (Main.lua):
---   ns.db       DailyXPBarDB, per character: where today started, XP gained today
+--   ns.db       DailyXPBarDB, per character: where today started, XP gained today,
+--               play clock and recent gains of the pace
 --   ns.settings DailyXPBarSettings, account-wide: colors
 ns.state = {
     inEditMode = false,         -- Edit Mode open: Blizzard's bar is shown so it can be moved
@@ -138,6 +140,13 @@ function ns.fmtPercent(num, den)
     local tenths = math.floor(math.max(num, 0) * 1000 / den)
     local number = ("%d%s%d"):format(math.floor(tenths / 10), L.DECIMAL_SEP, tenths % 10)
     return L.PERCENT:format(number)
+end
+
+-- Rounded to the minute, at least 1 minute: 5520 -> "1 h 32 min", 2535 -> "42 min".
+function ns.fmtDuration(seconds)
+    local minutes = math.max(math.floor(seconds / 60 + 0.5), 1)
+    if minutes < 60 then return L.DURATION_MIN:format(minutes) end
+    return L.DURATION_HOURS:format(math.floor(minutes / 60), minutes % 60)
 end
 
 -- "?%" when the value is unknown.

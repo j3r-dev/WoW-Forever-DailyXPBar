@@ -6,9 +6,10 @@ An addon for **World of Warcraft: Forever** that replaces the default experience
 
 - shows your **progress through the level** as a percentage;
 - colors the **XP gained today** differently;
-- shows the available **rested XP**.
+- shows the available **rested XP**;
+- gives your **XP pace** over the last 30 minutes of play, and the time left to the next level at that pace.
 
-Current version: **1.0.2**. Available in English and French (used automatically on a French client).
+Current version: **1.1.0**. Available in English and French (used automatically on a French client).
 
 ---
 
@@ -61,6 +62,8 @@ Level 24 (start of day: level 23)
 XP: 5,850 / 25,000 (23.4%)
 Gained today: 14,210 XP
 Left to level 25: 19,150 XP
+Pace (last 30 min): 12,540 XP/h
+Level 25 in about 1 h 32 min at this pace
 Rested XP: 6,250 XP (25.0% of the level)
 You are resting.
 New day at 05:00
@@ -68,6 +71,8 @@ Right-click: settings
 ```
 
 **The day** starts at the **daily server reset**, at the time given by the game. For European realms, that is 05:00 Paris time in winter and 06:00 in summer. The tooltip and `/dxp` show when the next day starts. The starting point is the character's state at the first login after the reset, or at the reset if the character is online. It is saved per character and kept across `/reload` and logouts. If the game doesn't provide the reset time, the day starts at midnight (computer time).
+
+**The pace** is the XP gained over the **last 30 minutes of play**, as XP per hour. It counts all XP: monsters, quests, exploration. Only play time counts: time AFK, offline, or while XP is disabled is left out, so the 30 minutes can span a `/reload` or two sessions. The tooltip shows it after 5 minutes of play; before 30 minutes, it is measured over the play time so far (`Pace (last 12 min): …`). With no XP over those minutes, it reads `no XP` and there is no estimate. The estimate assumes the same pace until the next level: turning in several quests at once makes the pace jump, then drop 30 minutes later.
 
 ---
 
@@ -109,7 +114,7 @@ At the max level, DailyXPBar is inactive: only `/dxp config` and `/dxp diag` wor
 `/dxp diag` first prints the version loaded in game, then one line per check, with `OK` or `PROBLEM`:
 
 - **XP, rested, level**: the values are readable, that is, not hidden by Midnight's "secret values" restrictions, which also apply in Forever.
-- **Max level and XP disabled**: the matching functions exist.
+- **Max level, XP disabled and AFK**: the matching functions exist. Without the AFK one, the time AFK counts as play time in the pace.
 - **Settings menu**: it is registered in the game's settings. Otherwise, the default colors are used.
 - **Day start**: the time of the next daily reset is known (`C_DateAndTime.GetSecondsUntilDailyReset`). Otherwise, midnight is used.
 - **Blizzard bar**: Blizzard's bar is found, and the check tells which container shows XP.
@@ -153,6 +158,15 @@ At the max level, DailyXPBar goes to sleep until the end of the session: it unre
 - **Login at the max level**: DailyXPBar falls asleep on its first update, before changing anything, without a message. It saves no data.
 - **XP disabled** (`IsXPUserDisabled`) is not the max level: the player can enable XP again, so DailyXPBar keeps listening and only hides itself.
 
+### XP pace
+
+- **Play clock**: DailyXPBar keeps its own clock per character, in seconds (`playTime`). It runs while the character is online, not AFK (`UnitIsAFK("player")`), and can gain XP (not at the max level, not with XP disabled). It moves forward on every update, using `GetTime()`; the tooltip reads it live. `PLAYER_FLAGS_CHANGED` (AFK on or off) triggers an update; `PLAYER_LOGOUT` (logout or `/reload`) adds the last seconds before the saved variables are written.
+- **Gains**: every XP gain counted in today's total is also recorded with the clock time it happened at (`recentGains`). Gains out of the window are dropped when a new one is recorded.
+- **Pace** = XP of the gains of the last 1,800 s of the clock × 3,600 / measured time, where measured time = min(clock, 1,800 s). Nothing is shown below 300 s.
+- **Estimate** = XP left in the level / pace, rounded to the minute.
+- **XP found at login**: the first update of a session finds the XP gained while DailyXPBar wasn't running, after a game crash (the saved variables weren't written) or with the addon disabled. It counts in today's total but not in the pace, since the clock didn't run during that time.
+- The pace doesn't depend on the day: the daily reset and `/dxp reset` leave it alone.
+
 ### Saved data
 
 Account-wide settings (`## SavedVariables: DailyXPBarSettings`), colors in the `AARRGGBB` format of the game's settings. Only `RRGGBB` is used; an invalid value goes back to the default color.
@@ -179,6 +193,11 @@ DailyXPBarDB = {
   lastLevel  = 24,           -- last known state (to compute gains)
   lastXP     = 5850,
   lastMaxXP  = 25000,
+  playTime   = 52380.4,      -- play clock of the pace, in seconds (AFK and offline excluded)
+  recentGains = {            -- gains of the last 30 minutes of play: clock time, XP
+    { at = 50710.2, xp = 350 },
+    { at = 52104.9, xp = 4250 },
+  },
 }
 ```
 
@@ -202,7 +221,7 @@ Notation: `xp = UnitXP("player")`, `max = UnitXPMax("player")`, `lvl = UnitLevel
 
 ### Events
 
-`PLAYER_XP_UPDATE`, `PLAYER_LEVEL_UP`, `UPDATE_EXHAUSTION`, `PLAYER_UPDATE_RESTING`, `DISABLE_XP_GAIN`, `ENABLE_XP_GAIN` and `UPDATE_FACTION` trigger an update **delayed by 0.3 s**. The delay groups events that come close together and lets the state settle while levelling up. Events are registered carefully: an event unknown to the client doesn't prevent loading. At the max level, all events are unregistered (see [Max level](#max-level)).
+`PLAYER_XP_UPDATE`, `PLAYER_LEVEL_UP`, `UPDATE_EXHAUSTION`, `PLAYER_UPDATE_RESTING`, `DISABLE_XP_GAIN`, `ENABLE_XP_GAIN`, `UPDATE_FACTION` and `PLAYER_FLAGS_CHANGED` (for the player only: AFK) trigger an update **delayed by 0.3 s**. The delay groups events that come close together and lets the state settle while levelling up. `PLAYER_LOGOUT` saves the play clock of the pace. Events are registered carefully: an event unknown to the client doesn't prevent loading. At the max level, all events are unregistered (see [Max level](#max-level)).
 
 ---
 
@@ -227,6 +246,7 @@ WoW-Forever-DailyXPBar/
 │   │   └── frFR.lua          ← French translation
 │   ├── Core.lua              ← shared state, careful API reads, number formatting
 │   ├── Data.lua              ← the day and its saved data
+│   ├── Pace.lua              ← XP pace over the last 30 minutes of play
 │   ├── Bar.lua               ← the bar: fills, ticks, colors, text, tooltip
 │   ├── BlizzardBars.lua      ← placement over Blizzard's bars, Edit Mode
 │   ├── Options.lua           ← settings panel
@@ -242,7 +262,7 @@ The files share the addon table (`local ADDON_NAME, ns = ...`) and only create t
 
 **Translations**: every displayed string is in `Locales/enUS.lua`. A translation is a file that only applies on its client language (`GetLocale()`) and replaces the strings it defines; missing strings stay in English. Add the file to `DailyXPBar.toc` after `enUS.lua`.
 
-**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), Edit Mode, tracked reputation, missing Blizzard bar, color settings, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
+**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), Edit Mode, tracked reputation, missing Blizzard bar, color settings, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
 
 ```bash
 pip install lupa
@@ -271,13 +291,15 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 - [ ] After the reset (05:00), while online or at the first login, the green zone starts again from zero.
 - [ ] Max level: `/dump UnitXP("player"), UnitXPMax("player"), IsPlayerAtEffectiveMaxLevel(), GetMaxLevelForPlayerExpansion()` on a max-level character gives `true` for the third value, or the character's level for the fourth one.
 - [ ] Max level reached: the bar goes away, Blizzard's bars come back, and the chat says DailyXPBar is inactive.
+- [x] Pace: in the first 30 minutes of play, `/afk` for a few minutes, then back: the minutes in brackets (`last … min`) haven't moved meanwhile.
+- [x] Pace: after a `/reload`, the tooltip shows the same pace.
 
 ---
 
 ## Ideas
 
 - Configurable size, position and transparency; text color; ticks that can be turned off or made stronger.
-- XP history per day, XP per hour, estimated time to the next level.
+- XP history per day.
 
 ---
 

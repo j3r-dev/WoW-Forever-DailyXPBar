@@ -20,6 +20,10 @@ ns.L = {
     -- End of the day: "05:00 (in 9 h 12 min)"
     DAY_END_IN = "%s (in %d h %02d min)",
 
+    -- Durations: "1 h 32 min", "42 min"
+    DURATION_HOURS = "%d h %02d min",
+    DURATION_MIN   = "%d min",
+
     -- Text on the bar: "Lvl 23 — 49.3% (+12.0% today) · rested 25.0%"
     BAR_LEVEL        = "Lvl %s — %s",
     BAR_LEVELS_TODAY = " (+%d lvl today)",
@@ -33,6 +37,9 @@ ns.L = {
     TT_XP                = "XP: %s / %s (%s)",
     TT_GAINED            = "Gained today: %s XP",
     TT_REMAINING         = "Left to level %d: %s XP",
+    TT_PACE              = "Pace (last %d min): %s XP/h",
+    TT_PACE_NONE         = "Pace (last %d min): no XP",
+    TT_LEVEL_IN          = "Level %d in about %s at this pace",
     TT_RESTED            = "Rested XP: %s XP (%s of the level)",
     TT_RESTED_UNREADABLE = "Rested XP: unreadable",
     TT_RESTED_NONE       = "Rested XP: none",
@@ -81,6 +88,7 @@ ns.L = {
     DIAG_LEVEL          = "Level (UnitLevel)",
     DIAG_MAX_LEVEL      = "Max level (%s)",
     DIAG_XP_DISABLED    = "XP disabled (IsXPUserDisabled)",
+    DIAG_AFK            = "AFK (UnitIsAFK)",
     DIAG_BLIZZARD_BAR   = "Blizzard bar (%s)",
     DIAG_OPTIONS        = "Settings menu (Settings)",
     DIAG_DAY            = "Day start (GetSecondsUntilDailyReset)",

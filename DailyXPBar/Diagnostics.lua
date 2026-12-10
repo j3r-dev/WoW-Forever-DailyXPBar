@@ -111,6 +111,13 @@ function ns.runDiagnostics()
         add(L.DIAG_XP_DISABLED, false, disabledErr)
     end
 
+    local afk, afkErr = readBool(UnitIsAFK, "player")
+    if afk ~= nil then
+        add(L.DIAG_AFK, true, afk and L.YES or L.NO)
+    else
+        add(L.DIAG_AFK, false, afkErr)
+    end
+
     local mainName = ns.CONTAINER_NAMES[1]
     add(L.DIAG_BLIZZARD_BAR:format(mainName), _G[mainName] ~= nil,
         _G[mainName] and L.FOUND or L.NOT_FOUND)

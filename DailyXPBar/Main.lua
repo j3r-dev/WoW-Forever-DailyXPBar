@@ -1,4 +1,4 @@
--- Update loop, max level, /dxp commands and events.
+-- Update loop (with the play clock of the pace), max level, /dxp commands and events.
 local ADDON_NAME, ns = ...
 local L = ns.L
 
@@ -50,6 +50,7 @@ function ns.update(checkConsistency)
         return
     end
     lastLevel = s.level or lastLevel
+    ns.tickPlayTime(ns.isPlaying(s)) -- before syncData, which records the gains
     ns.syncData(s, checkConsistency)
     local showOurs = not ns.isXPBlocked(s) and not state.inEditMode and not state.disabledForSession
     ns.layout(showOurs)
@@ -143,6 +144,7 @@ end
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("PLAYER_LOGOUT")
 -- Registered carefully: an event unknown to the client would raise an error.
 for _, event in ipairs({
     "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION",
@@ -150,6 +152,8 @@ for _, event in ipairs({
     -- Tracking a reputation: Blizzard rearranges its bars. Safety net on top of
     -- the hook on ApplyPendingBarToShow.
     "UPDATE_FACTION",
+    -- AFK on or off: the play clock of the pace stops or starts again.
+    "PLAYER_FLAGS_CHANGED",
 }) do
     pcall(events.RegisterEvent, events, event)
 end
@@ -180,7 +184,10 @@ events:SetScript("OnEvent", function(_, event, arg1)
                 if not ns.state.asleep and ns.hasProblem() then ns.print(L.STARTUP_PROBLEM) end
             end)
         end
-    else
+    elseif event == "PLAYER_LOGOUT" then
+        ns.stopPlayTime()
+    elseif event ~= "PLAYER_FLAGS_CHANGED" or arg1 == "player" then
+        -- PLAYER_FLAGS_CHANGED: the flags of other units (group) don't matter.
         requestUpdate()
     end
 end)

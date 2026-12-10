@@ -5,7 +5,7 @@ local KNOWN_EVENTS = {
     ADDON_LOADED = true, PLAYER_LOGIN = true, PLAYER_ENTERING_WORLD = true,
     PLAYER_XP_UPDATE = true, PLAYER_LEVEL_UP = true, UPDATE_EXHAUSTION = true,
     PLAYER_UPDATE_RESTING = true, DISABLE_XP_GAIN = true, ENABLE_XP_GAIN = true,
-    UPDATE_FACTION = true,
+    UPDATE_FACTION = true, PLAYER_FLAGS_CHANGED = true, PLAYER_LOGOUT = true,
 }
 
 local SECRET = setmetatable({}, {
@@ -53,7 +53,7 @@ function M.newWorld(opts)
         env = env, ns = {}, timers = {}, printed = {}, eventFrames = {},
         now = opts.now or os.time({ year = 2026, month = 12, day = 9, hour = 15, min = 0, sec = 0 }),
         state = { xp = 9325, max = 25000, level = 23, rested = nil, resting = false,
-                  atMax = false, disabled = false, maxLevel = 60 },
+                  atMax = false, disabled = false, maxLevel = 60, afk = false },
         secretFields = {},
         unknownEvents = opts.unknownEvents or {},
     }
@@ -128,6 +128,9 @@ function M.newWorld(opts)
     env.GetXPExhaustion = function() return val("rested") end
     env.IsResting = function() return W.state.resting end
     env.IsXPUserDisabled = function() return W.state.disabled end
+    if not opts.noAfkApi then
+        env.UnitIsAFK = function(unit) return unit == "player" and val("afk") end
+    end
     if not opts.noAtMaxApi then
         env.IsPlayerAtEffectiveMaxLevel = function() return W.state.atMax end
     end
@@ -373,6 +376,16 @@ function M.newWorld(opts)
         W.fire("PLAYER_LOGIN")
         W.fire("PLAYER_ENTERING_WORLD", true, false)
         W.advance(5)
+    end
+    -- AFK on or off, as the game tells it (PLAYER_FLAGS_CHANGED).
+    function W.setAFK(afk)
+        W.state.afk = afk
+        W.fire("PLAYER_FLAGS_CHANGED", "player")
+    end
+    -- Logout or /reload: the saved data, as written by the game.
+    function W.logout()
+        W.fire("PLAYER_LOGOUT")
+        return deepcopy(env.DailyXPBarDB)
     end
     function W.slash(msg) env.SlashCmdList.DAILYXPBAR(msg) end
     function W.db() return env.DailyXPBarDB end

@@ -665,5 +665,146 @@ if iconFile then
     eq(header:byte(17), 32, "icon: 32 bits, with transparency")
 end
 
+-- 23. XP pace: XP gained over the last 30 minutes of play, AFK time excluded ------------------
+local T0 = W.at(2026, 12, 9, 15, 0) -- login time of a new world
+local function goTo(W, t) W.advance(t - W.now) end
+local function closeTo(actual, expected, msg)
+    check(type(actual) == "number" and math.abs(actual - expected) < 0.01,
+        ("%s (expected %s, actual %s)"):format(msg, tostring(expected), tostring(actual)))
+end
+-- Pace lines of the tooltip (English or French).
+local function paceLines(W)
+    local out = {}
+    for _, line in ipairs(W.hover()) do
+        if line:find("^Pace") or line:find("^Rythme") or line:find("pace$") or line:find("rythme$") then
+            out[#out + 1] = line
+        end
+    end
+    W.bar().scripts.OnLeave(W.bar())
+    return table.concat(out, " | ")
+end
+
+eq(W.ns.fmtDuration(5520), "1 h 32 min", "duration: hours and minutes")
+eq(W.ns.fmtDuration(2535), "42 min", "duration: minutes only")
+eq(W.ns.fmtDuration(10), "1 min", "duration: at least one minute")
+eq(W.ns.fmtDuration(25 * 3600), "25 h 00 min", "duration: no days")
+
+-- The play clock starts at login; the pace needs 5 minutes of play.
+local P = M.newWorld()
+P.login()
+goTo(P, T0 + 60)
+P.state.xp = 9325 + 3150
+xpEvent(P)
+eq(paceLines(P), "", "pace: nothing before 5 minutes of play")
+goTo(P, T0 + 630)
+eq(paceLines(P), "Pace (last 10 min): 18,000 XP/h | Level 24 in about 42 min at this pace",
+    "pace: measured over the play time so far")
+local tipP = P.hover()
+eq(tipP[5], "Left to level 24: 12,525 XP", "pace: after the XP left in the level")
+eq(tipP[6], "Pace (last 10 min): 18,000 XP/h", "pace: first pace line")
+eq(tipP[8], "Rested XP: none", "pace: rested XP after the pace")
+P.bar().scripts.OnLeave(P.bar())
+
+-- AFK: the play clock stops, then starts again.
+P.setAFK(true)
+goTo(P, T0 + 630 + 3600)
+eq(paceLines(P), "Pace (last 10 min): 17,991 XP/h | Level 24 in about 42 min at this pace",
+    "AFK: the time away doesn't lower the pace")
+P.setAFK(false)
+P.advance(1)
+closeTo(P.db().playTime, 630.3, "AFK: the hour away isn't play time")
+-- Group members going AFK don't matter.
+local timersBefore = #P.timers
+P.fire("PLAYER_FLAGS_CHANGED", "party1")
+eq(#P.timers, timersBefore, "AFK: other units' flags ignored")
+
+-- The window slides: after 30 minutes of play, the first gain (at 60.3 s of
+-- play) drops out. Play clock c = real time T0 + 3600 + c.
+goTo(P, T0 + 3600 + 1850)
+eq(paceLines(P), "Pace (last 30 min): 6,300 XP/h | Level 24 in about 1 h 59 min at this pace",
+    "window: 30 minutes at most")
+goTo(P, T0 + 3600 + 1870)
+eq(paceLines(P), "Pace (last 30 min): no XP", "window: no XP in the last 30 minutes, no estimate")
+P.state.xp = P.state.xp + 1000
+xpEvent(P)
+eq(#P.db().recentGains, 1, "window: gains out of the window dropped from the saved data")
+closeTo(P.db().recentGains[1].at, 1870.3, "window: gain recorded at the play clock time")
+eq(P.db().recentGains[1].xp, 1000, "window: gain recorded")
+
+-- /reload or logout: the clock is saved and the window carries on, offline time
+-- not counted.
+goTo(P, T0 + 3600 + 1900)
+local savedP = P.logout()
+closeTo(savedP.playTime, 1900, "logout: play clock saved")
+local P2 = M.newWorld({ savedDB = savedP, now = P.now + 8 * 3600, state = P.state })
+P2.login()
+eq(paceLines(P2), "Pace (last 30 min): 2,000 XP/h | Level 24 in about 5 h 46 min at this pace",
+    "logout: pace kept the next session")
+
+-- XP found at login (game crash, addon disabled): counted today, not in the pace.
+local P3 = M.newWorld({ savedDB = savedP, now = P.now + 600,
+    state = { xp = P.state.xp + 5000, level = 23, max = 25000 } })
+P3.login()
+eq(P3.db().gainedXP, savedP.gainedXP + 5000, "XP found at login: counted today")
+eq(#P3.db().recentGains, 1, "XP found at login: not in the pace")
+eq(paceLines(P3), "Pace (last 30 min): 2,000 XP/h | Level 24 in about 3 h 16 min at this pace",
+    "XP found at login: pace unchanged")
+P3.state.xp = P3.state.xp + 500
+xpEvent(P3)
+eq(#P3.db().recentGains, 2, "XP found at login: the next gains count")
+
+-- XP disabled: the play clock stops too.
+local Q = M.newWorld()
+Q.login()
+goTo(Q, T0 + 300)
+Q.state.disabled = true
+Q.fire("DISABLE_XP_GAIN")
+goTo(Q, T0 + 300 + 3600)
+Q.state.disabled = false
+Q.fire("ENABLE_XP_GAIN")
+Q.advance(1)
+closeTo(Q.db().playTime, 300.3, "XP disabled: not play time")
+
+-- Without UnitIsAFK: the clock always runs, and /dxp diag says so.
+local Q2 = M.newWorld({ noAfkApi = true })
+Q2.login()
+goTo(Q2, T0 + 400)
+Q2.state.xp = 9325 + 1000
+xpEvent(Q2)
+eq(paceLines(Q2), "Pace (last 6 min): 8,978 XP/h | Level 24 in about 1 h 38 min at this pace",
+    "no UnitIsAFK: pace still shown, rounded to the nearest XP")
+Q2.slash("diag")
+contains(lastDiag(Q2), "AFK (UnitIsAFK): |cffff3333PROBLEM|r (function missing)", "no UnitIsAFK: diag")
+P.slash("diag")
+contains(lastDiag(P), "AFK (UnitIsAFK): |cff33ff33OK|r (no)", "diag: AFK")
+
+-- Max level: no play clock, nothing saved.
+local Q3 = M.newWorld({ state = { level = 60, xp = 0, max = 0, atMax = true } })
+Q3.login()
+Q3.setAFK(true)
+Q3.advance(3600)
+eq(next(Q3.logout()), nil, "max level: no pace data saved")
+
+-- Logout before the first update (disconnected while loading): nothing saved.
+local Q4 = M.newWorld()
+Q4.fire("ADDON_LOADED", "DailyXPBar")
+Q4.fire("PLAYER_LOGIN")
+eq(next(Q4.logout()), nil, "logout while loading: no pace data saved")
+
+-- French client.
+local FP = M.newWorld({ locale = "frFR" })
+FP.login()
+goTo(FP, T0 + 60)
+FP.state.xp = 9325 + 3150
+xpEvent(FP)
+goTo(FP, T0 + 630)
+eq(paceLines(FP), "Rythme (10 dernières min) : 18 000 XP/h | Niveau 24 dans 42 min environ à ce rythme",
+    "frFR: pace")
+goTo(FP, T0 + 1850)
+eq(paceLines(FP), "Rythme (30 dernières min) : 6 300 XP/h | Niveau 24 dans 1 h 59 min environ à ce rythme",
+    "frFR: pace over 30 minutes")
+FP.slash("diag")
+contains(lastDiag(FP), "Absent (UnitIsAFK) : |cff33ff33OK|r (non)", "frFR: diag AFK")
+
 print(("%d checks passed, %d failed"):format(passed, failed))
 if failed > 0 then error("tests failed") end

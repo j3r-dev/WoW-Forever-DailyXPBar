@@ -60,6 +60,17 @@ local function fillTooltip(tooltip, s)
     tooltip:AddLine(L.TT_XP:format(fmtInt(s.xp), fmtInt(s.max), ns.fmtPercent(s.xp, s.max)), 1, 1, 1)
     tooltip:AddLine(L.TT_GAINED:format(fmtInt(db.gainedXP or 0)), 0.1, 0.8, 0.3)
     tooltip:AddLine(L.TT_REMAINING:format(s.level + 1, fmtInt(s.max - s.xp)), 1, 1, 1)
+    local perHour, measured = ns.getPace()
+    if perHour then
+        local minutes = math.floor(measured / 60)
+        if perHour > 0 then
+            tooltip:AddLine(L.TT_PACE:format(minutes, fmtInt(perHour + 0.5)), 1, 1, 1)
+            tooltip:AddLine(L.TT_LEVEL_IN:format(s.level + 1,
+                ns.fmtDuration((s.max - s.xp) / perHour * 3600)), 1, 1, 1)
+        else
+            tooltip:AddLine(L.TT_PACE_NONE:format(minutes), 1, 1, 1)
+        end
+    end
     if s.rested == nil then
         tooltip:AddLine(L.TT_RESTED_UNREADABLE, 0.4, 0.6, 1)
     elseif s.rested > 0 then

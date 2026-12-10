@@ -47,8 +47,9 @@ function ns.startNewDay(s)
     db.lastLevel, db.lastXP, db.lastMaxXP = s.level, s.xp, s.max
 end
 
--- Adds the XP gained since the last known state to today's total.
-local function accumulate(s)
+-- Adds the XP gained since the last known state to today's total, and to the
+-- pace if forPace.
+local function accumulate(s, forPace)
     local db = ns.db
     local gain
     if s.level == db.lastLevel then
@@ -63,8 +64,14 @@ local function accumulate(s)
         return -- level going down: inconsistent, ignored
     end
     db.gainedXP = (db.gainedXP or 0) + gain
+    if forPace and gain > 0 then ns.recordGain(gain) end
     db.lastLevel, db.lastXP, db.lastMaxXP = s.level, s.xp, s.max
 end
+
+-- The first update of the session finds the XP gained while DailyXPBar wasn't
+-- running (game crash before the saved variables were written, addon disabled):
+-- it counts today, but not in the pace, whose play clock didn't run.
+local sessionSynced = false
 
 -- Updates today's data. checkConsistency (when entering the world): start over
 -- if the saved data no longer matches the character.
@@ -77,6 +84,7 @@ function ns.syncData(s, checkConsistency)
             or (s.level == db.startLevel and s.xp < db.startXP)) then
         ns.startNewDay(s)
     else
-        accumulate(s)
+        accumulate(s, sessionSynced)
     end
+    sessionSynced = true
 end

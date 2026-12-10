@@ -19,6 +19,9 @@ for key, text in pairs({
 
     DAY_END_IN = "%s (dans %d h %02d min)",
 
+    DURATION_HOURS = "%d h %02d min",
+    DURATION_MIN   = "%d min",
+
     BAR_LEVEL        = "Niv %s — %s",
     BAR_LEVELS_TODAY = " (+%d niv aujourd'hui)",
     BAR_PCT_TODAY    = " (+%s aujourd'hui)",
@@ -30,6 +33,9 @@ for key, text in pairs({
     TT_XP                = "XP : %s / %s (%s)",
     TT_GAINED            = "Gagné aujourd'hui : %s XP",
     TT_REMAINING         = "Reste avant le niveau %d : %s XP",
+    TT_PACE              = "Rythme (%d dernières min) : %s XP/h",
+    TT_PACE_NONE         = "Rythme (%d dernières min) : aucune XP",
+    TT_LEVEL_IN          = "Niveau %d dans %s environ à ce rythme",
     TT_RESTED            = "XP de repos : %s XP (%s du niveau)",
     TT_RESTED_UNREADABLE = "XP de repos : illisible",
     TT_RESTED_NONE       = "XP de repos : aucune",
@@ -75,6 +81,7 @@ for key, text in pairs({
     DIAG_LEVEL          = "Niveau (UnitLevel)",
     DIAG_MAX_LEVEL      = "Niveau max (%s)",
     DIAG_XP_DISABLED    = "XP désactivée (IsXPUserDisabled)",
+    DIAG_AFK            = "Absent (UnitIsAFK)",
     DIAG_BLIZZARD_BAR   = "Barre d'origine (%s)",
     DIAG_OPTIONS        = "Menu de configuration (Settings)",
     DIAG_DAY            = "Début de journée (GetSecondsUntilDailyReset)",
