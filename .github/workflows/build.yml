@@ -1,5 +1,6 @@
 # Runs the tests and builds the addon zip on every push and pull request.
-# Pushing a vX.Y.Z tag also publishes a GitHub release with the zip.
+# Pushing a vX.Y.Z tag also publishes a GitHub release with the zip, and the
+# version's section of CHANGELOG.md as notes.
 name: Build
 
 on:
@@ -26,6 +27,10 @@ jobs:
         run: |
           pip install lupa
           python tests/run.py
+
+      # Every version has its section in CHANGELOG.md, written with the change.
+      - name: Check the changelog
+        run: bash scripts/changelog.sh > /dev/null
 
       - name: Build the zip
         id: package
@@ -61,6 +66,10 @@ jobs:
             echo "::error::README.md doesn't say 'Current version: **$version**'"
             exit 1
           fi
+          if ! bash scripts/changelog.sh "$version" > "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no '## $version' section"
+            exit 1
+          fi
 
       - name: Publish the release
         env:
@@ -68,4 +77,4 @@ jobs:
         run: |
           zip=$(bash scripts/package.sh "")
           gh release create "$GITHUB_REF_NAME" "$zip" --repo "$GITHUB_REPOSITORY" \
-            --title "DailyXPBar ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+            --title "DailyXPBar ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

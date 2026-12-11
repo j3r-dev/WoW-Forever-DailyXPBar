@@ -235,7 +235,8 @@ WoW-Forever-DailyXPBar/
 ├── .github/workflows/
 │   └── build.yml             ← CI: tests, zip, GitHub release
 ├── scripts/
-│   └── package.sh            ← builds the addon zip in dist/
+│   ├── package.sh            ← builds the addon zip in dist/
+│   └── changelog.sh          ← prints a version's section of CHANGELOG.md
 ├── media/
 │   ├── DailyXPBar.jpeg       ← original logo (1024 × 1024)
 │   └── logo.png              ← logo of this README
@@ -274,14 +275,14 @@ Bump `## Version` in `DailyXPBar.toc` on every change to the addon's files (`Dai
 
 ### Release
 
-The [Build](.github/workflows/build.yml) workflow runs the tests and builds the zip on every push and pull request. The zip is attached to the run, as `DailyXPBar-<version>-<branch>.zip` in its artifacts. It contains the `DailyXPBar` folder and the license. `<branch>` is the branch name, normalized: lowercase, `a-z` and `0-9` kept, anything else turned into `-`, cut to its first 8 characters (`feature/Max-Level` gives `feature`). The zip of a release has no suffix: `DailyXPBar-<version>.zip`.
+The [Build](.github/workflows/build.yml) workflow runs the tests, checks that `CHANGELOG.md` has a section for the version, and builds the zip on every push and pull request. The zip is attached to the run, as `DailyXPBar-<version>-<branch>.zip` in its artifacts. It contains the `DailyXPBar` folder and the license. `<branch>` is the branch name, normalized: lowercase, `a-z` and `0-9` kept, anything else turned into `-`, cut to its first 8 characters (`feature/Max-Level` gives `feature`). The zip of a release has no suffix: `DailyXPBar-<version>.zip`.
 
 To publish a version:
 
-1. Set the version in `## Version` of `DailyXPBar.toc` and in "Current version" at the top of this README.
-2. Merge into `main`, then tag and push the tag: `git tag v1.0.2 && git push origin v1.0.2`.
-3. The workflow checks that the tag matches both versions, then creates the GitHub release with the zip.
-4. Upload this zip to CurseForge.
+1. Set the version in `## Version` of `DailyXPBar.toc` and in "Current version" at the top of this README, and describe it in its `## <version>` section of `CHANGELOG.md`.
+2. Merge into `main`, then tag and push the tag: `git tag v1.1.0 && git push origin v1.1.0`.
+3. The workflow checks that the tag matches both versions and that the changelog has the section, then creates the GitHub release with the zip, and the section as notes.
+4. Upload this zip to CurseForge, with the same section as changelog (Markdown format): `scripts/changelog.sh` prints it.
 
 To build the zip locally (committed files only): `scripts/package.sh` writes `dist/DailyXPBar-<version>-<branch>.zip` for the current branch, and `scripts/package.sh ""` writes the release zip, without suffix.
 
