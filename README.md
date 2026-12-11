@@ -160,8 +160,8 @@ At the max level, DailyXPBar goes to sleep until the end of the session: it unre
 
 ### XP pace
 
-- **Play clock**: DailyXPBar keeps its own clock per character, in seconds (`playTime`). It runs while the character is online, not AFK (`UnitIsAFK("player")`), and can gain XP (not at the max level, not with XP disabled). It moves forward on every update, using `GetTime()`; the tooltip reads it live. `PLAYER_FLAGS_CHANGED` (AFK on or off) triggers an update; `PLAYER_LOGOUT` (logout or `/reload`) adds the last seconds before the saved variables are written.
-- **Gains**: every XP gain counted in today's total is also recorded with the clock time it happened at (`recentGains`). Gains out of the window are dropped when a new one is recorded.
+- **Play clock**: DailyXPBar keeps its own clock per character, in seconds (`playTime`). It runs while the character is online, not AFK (`UnitIsAFK("player")`), and can gain XP (not at the max level, not with XP disabled). It moves forward on every update, using `GetTime()`; the tooltip reads it live. `PLAYER_FLAGS_CHANGED` (AFK on or off) triggers an update; `PLAYER_LOGOUT` (logout or `/reload`) adds the last seconds before the saved variables are written, and rounds the clock to the second.
+- **Gains**: every XP gain counted in today's total is also recorded with the clock time it happened at, to the second (`recentGains`). Gains out of the window are dropped when a new one is recorded.
 - **Pace** = XP of the gains of the last 1,800 s of the clock × 3,600 / measured time, where measured time = min(clock, 1,800 s). Nothing is shown below 300 s.
 - **Estimate** = XP left in the level / pace, rounded to the minute.
 - **XP found at login**: the first update of a session finds the XP gained while DailyXPBar wasn't running, after a game crash (the saved variables weren't written) or with the addon disabled. It counts in today's total but not in the pace, since the clock didn't run during that time.
@@ -193,10 +193,10 @@ DailyXPBarDB = {
   lastLevel  = 24,           -- last known state (to compute gains)
   lastXP     = 5850,
   lastMaxXP  = 25000,
-  playTime   = 52380.4,      -- play clock of the pace, in seconds (AFK and offline excluded)
+  playTime   = 52380,        -- play clock of the pace, in seconds (AFK and offline excluded)
   recentGains = {            -- gains of the last 30 minutes of play: clock time, XP
-    { at = 50710.2, xp = 350 },
-    { at = 52104.9, xp = 4250 },
+    { at = 50710, xp = 350 },
+    { at = 52105, xp = 4250 },
   },
 }
 ```

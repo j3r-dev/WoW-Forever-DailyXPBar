@@ -728,14 +728,14 @@ eq(paceLines(P), "Pace (last 30 min): no XP", "window: no XP in the last 30 minu
 P.state.xp = P.state.xp + 1000
 xpEvent(P)
 eq(#P.db().recentGains, 1, "window: gains out of the window dropped from the saved data")
-closeTo(P.db().recentGains[1].at, 1870.3, "window: gain recorded at the play clock time")
+eq(P.db().recentGains[1].at, 1870, "window: gain recorded at the play clock time, to the second")
 eq(P.db().recentGains[1].xp, 1000, "window: gain recorded")
 
 -- /reload or logout: the clock is saved and the window carries on, offline time
 -- not counted.
-goTo(P, T0 + 3600 + 1900)
+goTo(P, T0 + 3600 + 1900.4)
 local savedP = P.logout()
-closeTo(savedP.playTime, 1900, "logout: play clock saved")
+eq(savedP.playTime, 1900, "logout: play clock saved, to the second")
 local P2 = M.newWorld({ savedDB = savedP, now = P.now + 8 * 3600, state = P.state })
 P2.login()
 eq(paceLines(P2), "Pace (last 30 min): 2,000 XP/h | Level 24 in about 5 h 46 min at this pace",

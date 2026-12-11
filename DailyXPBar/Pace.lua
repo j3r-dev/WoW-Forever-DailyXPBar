@@ -35,9 +35,12 @@ function ns.tickPlayTime(counting)
 end
 
 -- Logout or /reload: the play clock up to now, before the saved variables are
--- written.
+-- written. Saved rounded to the second, like the gains: at most half a second
+-- off per session.
 function ns.stopPlayTime()
-    if lastTick and ns.db then ns.tickPlayTime(false) end
+    if not (lastTick and ns.db) then return end
+    ns.tickPlayTime(false)
+    ns.db.playTime = math.floor(ns.db.playTime + 0.5)
 end
 
 -- True if the gain (saved data) is a valid one, within the window ending at now.
@@ -46,12 +49,12 @@ local function inWindow(gain, now)
         and gain.at > now - WINDOW
 end
 
--- Records an XP gain at the current time of the play clock.
+-- Records an XP gain at the current time of the play clock, rounded to the second.
 function ns.recordGain(xp)
     local db = ns.db
     if type(db.recentGains) ~= "table" then db.recentGains = {} end
     local gains, now = db.recentGains, playTime()
-    gains[#gains + 1] = { at = now, xp = xp }
+    gains[#gains + 1] = { at = math.floor(now + 0.5), xp = xp }
     -- Gains are in clock order: the ones out of the window are at the start.
     while gains[1] ~= nil and not inWindow(gains[1], now) do
         table.remove(gains, 1)
