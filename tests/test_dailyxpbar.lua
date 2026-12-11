@@ -107,18 +107,37 @@ near(today, 0.234, "level up: everything is green")
 -- 5. Tooltip --------------------------------------------------------------------------
 W.state.resting = true
 local tip = W.hover()
-eq(tip[1], "Today's XP", "tooltip: title")
-eq(tip[2], "Level 24 (start of day: level 23)", "tooltip: level")
-eq(tip[3], "XP: 5,850 / 25,000 (23.4%)", "tooltip: XP")
-eq(tip[4], "Gained today: 21,525 XP", "tooltip: gained")
-eq(tip[5], "Left to level 25: 19,150 XP", "tooltip: left")
-eq(tip[6], "Rested XP: 6,250 XP (25.0% of the level)", "tooltip: rested")
-eq(tip[7], "You are resting.", "tooltip: resting")
-eq(tip[8], "New day at 05:00", "tooltip: next reset")
-eq(tip[9], "Right-click: settings", "tooltip: right-click hint")
+-- A label on the left and its value on the right ("left | right"), in blocks
+-- separated by a blank line.
+eq(table.concat(tip, "\n"), table.concat({
+    "Level 24 | 23.4%",
+    "XP | 5,850 / 25,000",
+    "Left to level 25 | 19,150 XP",
+    " ",
+    "Gained today | 21,525 XP",
+    "Start of day | level 23",
+    " ",
+    "Rested XP | 6,250 XP (25.0%)",
+    "You are resting.",
+    " ",
+    "Right-click: settings",
+}, "\n"), "tooltip: lines (the next day is in the settings)")
+-- Colors: labels in gold and values in white; today's XP in green, rested XP in blue.
+local function rgb(c, r, g, b, msg)
+    check(type(c) == "table" and c[1] == r and c[2] == g and c[3] == b,
+        ("%s (expected %s %s %s, actual %s)"):format(msg, r, g, b,
+            type(c) == "table" and table.concat({ tostring(c[1]), tostring(c[2]), tostring(c[3]) }, " ") or "nothing"))
+end
+local tipColors = W.env.GameTooltip.colors
+rgb(tipColors[2].left, 1, 0.82, 0, "tooltip: gold label")
+rgb(tipColors[2].right, 1, 1, 1, "tooltip: white value")
+rgb(tipColors[5].right, 0.1, 0.8, 0.3, "tooltip: today's XP in green")
+rgb(tipColors[8].right, 0.4, 0.6, 1, "tooltip: rested XP in blue")
+rgb(tipColors[9], 0.4, 0.6, 1, "tooltip: resting in blue")
+rgb(tipColors[11], 0.5, 0.5, 0.5, "tooltip: grey hint")
 W.state.xp = 6000
 xpEvent(W)
-contains(W.env.GameTooltip.lines, "XP: 6,000 / 25,000", "tooltip: updated while hovering")
+contains(W.env.GameTooltip.lines, "XP | 6,000 / 25,000", "tooltip: updated while hovering")
 W.bar().scripts.OnLeave(W.bar())
 W.state.resting = false
 
@@ -214,9 +233,16 @@ W5.slash("diag")
 contains(lastDiag(W5), "XP (UnitXP / UnitXPMax): |cffff3333PROBLEM|r (secret value)", "secret: diag XP")
 contains(lastDiag(W5), "Rested XP (GetXPExhaustion): |cffff3333PROBLEM|r (secret value)", "secret: diag rested")
 local tip5 = W5.hover()
-eq(tip5[2], "XP unreadable: type /dxp diag for details.", "secret: tooltip")
+eq(tip5[1], "XP unreadable: type /dxp diag for details.", "secret: tooltip")
 W5.slash("reset")
 contains(W5.lastPrints(1), "can't reset, XP unreadable", "secret: reset refused")
+-- Only rested XP unreadable: the tooltip says so, the rest is shown.
+local W5r = M.newWorld()
+W5r.secretFields.rested = true
+W5r.login()
+local tip5r = W5r.hover()
+contains(tip5r, "Rested XP | unreadable", "secret rested XP: tooltip")
+contains(tip5r, "XP | 9,325 / 25,000", "secret rested XP: XP still shown")
 
 -- 11. XP disabled / max level ---------------------------------------------------------------
 -- XP disabled by the player: hidden until XP is enabled again.
@@ -477,7 +503,7 @@ eq(W9.text(), "Lvl 23 — 99.9%", "rounding: never 100.0% before the level")
 local W10 = M.newWorld({ state = { xp = 1234567, max = 2000000 } })
 W10.login()
 local tip10 = W10.hover()
-eq(tip10[3], "XP: 1,234,567 / 2,000,000 (61.7%)", "thousands separator")
+eq(tip10[2], "XP | 1,234,567 / 2,000,000", "thousands separator")
 
 -- 17. Inconsistent data at login (restored character) -------------------------------------
 local W11 = M.newWorld({ savedDB = { dayEnd = W.at(2026, 12, 10, 5), startLevel = 30, startXP = 100,
@@ -540,6 +566,27 @@ W15.env.Settings.OpenToCategory = function() error("blocked") end
 W15.bar().scripts.OnMouseUp(W15.bar(), "RightButton")
 contains(W15.lastPrints(1), "can't open the settings menu right now", "right-click refused: message")
 
+-- The panel starts with the time of the next day, computed each time it shows,
+-- then the colors under their header.
+eq(table.concat(W15.panelRows(), " | "), "# New day at 05:00 (in 13 h 59 min) | # Colors | "
+    .. "XP before today | XP gained today | Rested XP | Background (still to earn)", "settings panel: rows")
+eq(W15.panelHeaderTooltip(1), "Today's XP is counted from the daily server reset, at the time given by the game, "
+    .. "or from midnight if the game doesn't give it.", "settings panel: next day explained")
+W15.advance(3600)
+eq(W15.panelRows()[1], "# New day at 05:00 (in 12 h 59 min)", "settings panel: next day up to date when shown")
+
+-- Without the game's section headers, or if they fail: the colors alone.
+local W15b = M.newWorld({ noSectionHeaders = true })
+W15b.login()
+eq(table.concat(W15b.panelRows(), " | "), "XP before today | XP gained today | Rested XP | Background (still to earn)",
+    "settings panel without headers: colors only")
+local W15c = M.newWorld()
+W15c.env.CreateSettingsListSectionHeaderInitializer = function() error("broken") end
+W15c.login()
+eq(#W15c.panelRows(), 4, "settings panel, headers failing: colors still there")
+W15c.slash("diag")
+contains(lastDiag(W15c), "Settings menu (Settings): |cff33ff33OK|r", "settings panel, headers failing: diag OK")
+
 -- Without the Settings API: default colors, a clear message, the addon works.
 local W18 = M.newWorld({ noSettingsApi = true })
 W18.login()
@@ -581,15 +628,19 @@ xpEvent(F)
 eq(F.text(), "Niv 23 — 49,3 % (+12,0 % aujourd'hui) · repos 25,0 %", "frFR: gain and rested")
 F.state.resting = true
 local ftip = F.hover()
-eq(ftip[1], "XP du jour", "frFR: tooltip title")
-eq(ftip[2], "Niveau 23 (début de journée : niveau 23)", "frFR: tooltip level")
-eq(ftip[3], "XP : 12 345 / 25 000 (49,3 %)", "frFR: tooltip XP")
-eq(ftip[4], "Gagné aujourd'hui : 3 020 XP", "frFR: tooltip gained")
-eq(ftip[5], "Reste avant le niveau 24 : 12 655 XP", "frFR: tooltip left")
-eq(ftip[6], "XP de repos : 6 250 XP (25,0 % du niveau)", "frFR: tooltip rested")
-eq(ftip[7], "Vous vous reposez.", "frFR: tooltip resting")
-eq(ftip[8], "Nouvelle journée à 05:00", "frFR: tooltip next reset")
-eq(ftip[9], "Clic droit : configuration", "frFR: tooltip right-click hint")
+eq(table.concat(ftip, "\n"), table.concat({
+    "Niveau 23 | 49,3 %",
+    "XP | 12 345 / 25 000",
+    "Reste avant le niveau 24 | 12 655 XP",
+    " ",
+    "Gagné aujourd'hui | 3 020 XP",
+    "Début de journée | niveau 23",
+    " ",
+    "XP de repos | 6 250 XP (25,0 %)",
+    "Vous vous reposez.",
+    " ",
+    "Clic droit : configuration",
+}, "\n"), "frFR: tooltip")
 F.bar().scripts.OnLeave(F.bar())
 F.state.xp, F.state.level = 1000, 24
 F.fire("PLAYER_LEVEL_UP", 24); xpEvent(F)
@@ -599,6 +650,10 @@ contains(F.lastPrints(4), "|cff1acc4dDailyXPBar|r : Niv 24 — 4,0 % (+1 niv auj
 contains(F.lastPrints(4), "Gagné aujourd'hui : 16 675 XP (début de journée : niveau 23)", "frFR: /dxp gained")
 contains(F.lastPrints(4), "Nouvelle journée à 05:00 (dans 13 h 59 min)", "frFR: /dxp next reset")
 contains(F.lastPrints(4), "Commandes : /dxp config, /dxp reset, /dxp diag, /dxp off, /dxp on", "frFR: /dxp help")
+eq(table.concat(F.panelRows(), " | "), "# Nouvelle journée à 05:00 (dans 13 h 59 min) | # Couleurs | "
+    .. "XP avant aujourd'hui | XP gagnée aujourd'hui | XP de repos | Fond (reste à gagner)", "frFR: settings panel")
+eq(F.panelHeaderTooltip(1), "L'XP du jour est comptée depuis le reset quotidien du serveur, à l'heure donnée par le jeu, "
+    .. "ou depuis minuit si le jeu ne la donne pas.", "frFR: settings next day tooltip")
 F.slash("diag")
 local fdiag = lastDiag(F)
 eq(fdiag[1], "|cff1acc4dDailyXPBar|r : diagnostic (version test)", "frFR: diag header")
@@ -672,16 +727,17 @@ local function closeTo(actual, expected, msg)
     check(type(actual) == "number" and math.abs(actual - expected) < 0.01,
         ("%s (expected %s, actual %s)"):format(msg, tostring(expected), tostring(actual)))
 end
--- Pace lines of the tooltip (English or French).
+-- Pace lines of the tooltip (English or French), joined by " ; ".
 local function paceLines(W)
     local out = {}
     for _, line in ipairs(W.hover()) do
-        if line:find("^Pace") or line:find("^Rythme") or line:find("pace$") or line:find("rythme$") then
+        if line:find("^Pace") or line:find("^Rythme") or line:find("^Level %d+ in |")
+                or line:find("^Niveau %d+ dans |") then
             out[#out + 1] = line
         end
     end
     W.bar().scripts.OnLeave(W.bar())
-    return table.concat(out, " | ")
+    return table.concat(out, " ; ")
 end
 
 eq(W.ns.fmtDuration(5520), "1 h 32 min", "duration: hours and minutes")
@@ -697,18 +753,20 @@ P.state.xp = 9325 + 3150
 xpEvent(P)
 eq(paceLines(P), "", "pace: nothing before 5 minutes of play")
 goTo(P, T0 + 630)
-eq(paceLines(P), "Pace (last 10 min): 18,000 XP/h | Level 24 in about 42 min at this pace",
+eq(paceLines(P), "Pace (last 10 min) | 18,000 XP/h ; Level 24 in | about 42 min",
     "pace: measured over the play time so far")
 local tipP = P.hover()
-eq(tipP[5], "Left to level 24: 12,525 XP", "pace: after the XP left in the level")
-eq(tipP[6], "Pace (last 10 min): 18,000 XP/h", "pace: first pace line")
-eq(tipP[8], "Rested XP: none", "pace: rested XP after the pace")
+eq(tipP[6], "Start of day | level 23", "pace: after today's block")
+eq(tipP[7], " ", "pace: its own block")
+eq(tipP[8], "Pace (last 10 min) | 18,000 XP/h", "pace: first pace line")
+eq(tipP[10], " ", "pace: block closed")
+eq(tipP[11], "Rested XP | none", "pace: rested XP after the pace")
 P.bar().scripts.OnLeave(P.bar())
 
 -- AFK: the play clock stops, then starts again.
 P.setAFK(true)
 goTo(P, T0 + 630 + 3600)
-eq(paceLines(P), "Pace (last 10 min): 17,991 XP/h | Level 24 in about 42 min at this pace",
+eq(paceLines(P), "Pace (last 10 min) | 17,991 XP/h ; Level 24 in | about 42 min",
     "AFK: the time away doesn't lower the pace")
 P.setAFK(false)
 P.advance(1)
@@ -721,10 +779,10 @@ eq(#P.timers, timersBefore, "AFK: other units' flags ignored")
 -- The window slides: after 30 minutes of play, the first gain (at 60.3 s of
 -- play) drops out. Play clock c = real time T0 + 3600 + c.
 goTo(P, T0 + 3600 + 1850)
-eq(paceLines(P), "Pace (last 30 min): 6,300 XP/h | Level 24 in about 1 h 59 min at this pace",
+eq(paceLines(P), "Pace (last 30 min) | 6,300 XP/h ; Level 24 in | about 1 h 59 min",
     "window: 30 minutes at most")
 goTo(P, T0 + 3600 + 1870)
-eq(paceLines(P), "Pace (last 30 min): no XP", "window: no XP in the last 30 minutes, no estimate")
+eq(paceLines(P), "Pace (last 30 min) | no XP", "window: no XP in the last 30 minutes, no estimate")
 P.state.xp = P.state.xp + 1000
 xpEvent(P)
 eq(#P.db().recentGains, 1, "window: gains out of the window dropped from the saved data")
@@ -738,7 +796,7 @@ local savedP = P.logout()
 eq(savedP.playTime, 1900, "logout: play clock saved, to the second")
 local P2 = M.newWorld({ savedDB = savedP, now = P.now + 8 * 3600, state = P.state })
 P2.login()
-eq(paceLines(P2), "Pace (last 30 min): 2,000 XP/h | Level 24 in about 5 h 46 min at this pace",
+eq(paceLines(P2), "Pace (last 30 min) | 2,000 XP/h ; Level 24 in | about 5 h 46 min",
     "logout: pace kept the next session")
 
 -- XP found at login (game crash, addon disabled): counted today, not in the pace.
@@ -747,7 +805,7 @@ local P3 = M.newWorld({ savedDB = savedP, now = P.now + 600,
 P3.login()
 eq(P3.db().gainedXP, savedP.gainedXP + 5000, "XP found at login: counted today")
 eq(#P3.db().recentGains, 1, "XP found at login: not in the pace")
-eq(paceLines(P3), "Pace (last 30 min): 2,000 XP/h | Level 24 in about 3 h 16 min at this pace",
+eq(paceLines(P3), "Pace (last 30 min) | 2,000 XP/h ; Level 24 in | about 3 h 16 min",
     "XP found at login: pace unchanged")
 P3.state.xp = P3.state.xp + 500
 xpEvent(P3)
@@ -771,7 +829,7 @@ Q2.login()
 goTo(Q2, T0 + 400)
 Q2.state.xp = 9325 + 1000
 xpEvent(Q2)
-eq(paceLines(Q2), "Pace (last 6 min): 8,978 XP/h | Level 24 in about 1 h 38 min at this pace",
+eq(paceLines(Q2), "Pace (last 6 min) | 8,978 XP/h ; Level 24 in | about 1 h 38 min",
     "no UnitIsAFK: pace still shown, rounded to the nearest XP")
 Q2.slash("diag")
 contains(lastDiag(Q2), "AFK (UnitIsAFK): |cffff3333PROBLEM|r (function missing)", "no UnitIsAFK: diag")
@@ -798,10 +856,10 @@ goTo(FP, T0 + 60)
 FP.state.xp = 9325 + 3150
 xpEvent(FP)
 goTo(FP, T0 + 630)
-eq(paceLines(FP), "Rythme (10 dernières min) : 18 000 XP/h | Niveau 24 dans 42 min environ à ce rythme",
+eq(paceLines(FP), "Rythme (10 dernières min) | 18 000 XP/h ; Niveau 24 dans | 42 min environ",
     "frFR: pace")
 goTo(FP, T0 + 1850)
-eq(paceLines(FP), "Rythme (30 dernières min) : 6 300 XP/h | Niveau 24 dans 1 h 59 min environ à ce rythme",
+eq(paceLines(FP), "Rythme (30 dernières min) | 6 300 XP/h ; Niveau 24 dans | 1 h 59 min environ",
     "frFR: pace over 30 minutes")
 FP.slash("diag")
 contains(lastDiag(FP), "Absent (UnitIsAFK) : |cff33ff33OK|r (non)", "frFR: diag AFK")

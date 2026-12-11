@@ -9,7 +9,7 @@ An addon for **World of Warcraft: Forever** that replaces the default experience
 - shows the available **rested XP**;
 - gives your **XP pace** over the last 30 minutes of play, and the time left to the next level at that pace.
 
-Current version: **1.1.0**. Available in English and French (used automatically on a French client).
+Current version: **1.2.0**. Available in English and French (used automatically on a French client).
 
 ---
 
@@ -56,25 +56,30 @@ The bar represents the current level, from 0% on the left to 100% on the right:
 | Level(s) gained today | `Lvl 24 — 23.4% (+1 lvl today)` |
 | With rested XP | `… · rested 25.0%` (can go over 100%) |
 
-**Tooltip on hover**:
+**Tooltip on hover**: a label on the left and its value on the right, in blocks: the level, today, the pace, rested XP. The level line comes first, in the larger font WoW gives the first line of a tooltip.
 
 ```
-Today's XP
-Level 24 (start of day: level 23)
-XP: 5,850 / 25,000 (23.4%)
-Gained today: 14,210 XP
-Left to level 25: 19,150 XP
-Pace (last 30 min): 12,540 XP/h
-Level 25 in about 1 h 32 min at this pace
-Rested XP: 6,250 XP (25.0% of the level)
+Level 24                          23.4%
+XP                       5,850 / 25,000
+Left to level 25              19,150 XP
+
+Gained today                  14,210 XP
+Start of day                   level 23
+
+Pace (last 30 min)          12,540 XP/h
+Level 25 in            about 1 h 32 min
+
+Rested XP              6,250 XP (25.0%)
 You are resting.
-New day at 05:00
+
 Right-click: settings
 ```
 
-**The day** starts at the **daily server reset**, at the time given by the game. For European realms, that is 05:00 Paris time in winter and 06:00 in summer. The tooltip and `/dxp` show when the next day starts. The starting point is the character's state at the first login after the reset, or at the reset if the character is online. It is saved per character and kept across `/reload` and logouts. If the game doesn't provide the reset time, the day starts at midnight (computer time).
+Labels are in gold and values in white, like Blizzard's tooltips; today's XP is in green and rested XP in blue, like the bar's default colors. The pace block only shows after 5 minutes of play.
 
-**The pace** is the XP gained over the **last 30 minutes of play**, as XP per hour. It counts all XP: monsters, quests, exploration. Only play time counts: time AFK, offline, or while XP is disabled is left out, so the 30 minutes can span a `/reload` or two sessions. The tooltip shows it after 5 minutes of play; before 30 minutes, it is measured over the play time so far (`Pace (last 12 min): …`). With no XP over those minutes, it reads `no XP` and there is no estimate. The estimate assumes the same pace until the next level: turning in several quests at once makes the pace jump, then drop 30 minutes later.
+**The day** starts at the **daily server reset**, at the time given by the game. For European realms, that is 05:00 Paris time in winter and 06:00 in summer. The settings and `/dxp` show when the next day starts. The starting point is the character's state at the first login after the reset, or at the reset if the character is online. It is saved per character and kept across `/reload` and logouts. If the game doesn't provide the reset time, the day starts at midnight (computer time).
+
+**The pace** is the XP gained over the **last 30 minutes of play**, as XP per hour. It counts all XP: monsters, quests, exploration. Only play time counts: time AFK, offline, or while XP is disabled is left out, so the 30 minutes can span a `/reload` or two sessions. The tooltip shows it after 5 minutes of play; before 30 minutes, it is measured over the play time so far (`Pace (last 12 min)`). With no XP over those minutes, it reads `no XP` and there is no estimate. The estimate assumes the same pace until the next level: turning in several quests at once makes the pace jump, then drop 30 minutes later.
 
 ---
 
@@ -95,7 +100,7 @@ At the max level, DailyXPBar is inactive: only `/dxp config` and `/dxp diag` wor
 
 ## Settings
 
-**Right-click on the bar**, `/dxp config`, or **Options > AddOns > DailyXPBar**. The settings let you choose the color of each zone of the bar:
+**Right-click on the bar**, `/dxp config`, or **Options > AddOns > DailyXPBar**. At the top, the settings show when the next day starts, for example `New day at 05:00 (in 9 h 12 min)`; hovering it explains how the day is counted. Below, under **Colors**, they let you choose the color of each zone of the bar:
 
 | Setting | Default color | Transparency (fixed) |
 |---|---|---|
@@ -182,7 +187,7 @@ DailyXPBarSettings = {
 }
 ```
 
-The settings use the game's native `Settings` API: `RegisterVerticalLayoutCategory`, `RegisterAddOnSetting` and `CreateColorSwatch`.
+The settings use the game's native `Settings` API: `RegisterVerticalLayoutCategory`, `RegisterAddOnSetting` and `CreateColorSwatch`, with section headers (`CreateSettingsListSectionHeaderInitializer`). The text of the next day's header is computed again each time the panel shows it (`customNameUpdateFunc`). Without section headers, the panel only has the colors.
 
 Character data (`## SavedVariablesPerCharacter: DailyXPBarDB`):
 
@@ -266,7 +271,7 @@ The files share the addon table (`local ADDON_NAME, ns = ...`) and only create t
 
 **Translations**: every displayed string is in `Locales/enUS.lua`. A translation is a file that only applies on its client language (`GetLocale()`) and replaces the strings it defines; missing strings stay in English. Add the file to `DailyXPBar.toc` after `enUS.lua`.
 
-**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), Edit Mode, tracked reputation, missing Blizzard bar, color settings, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
+**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), Edit Mode, tracked reputation, missing Blizzard bar, settings panel, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
 
 ```bash
 pip install lupa

@@ -257,10 +257,21 @@ function M.newWorld(opts)
         for _, c in ipairs(self.callbacks[event] or {}) do c.fn(c.owner, ...) end
     end
 
-    env.GameTooltip = { lines = {}, shown = false }
+    -- Tooltip lines as text: "left | right" for a double line. colors: the
+    -- colors of each line, { r, g, b } or { left = {...}, right = {...} }.
+    env.GameTooltip = { lines = {}, colors = {}, shown = false }
     function env.GameTooltip:SetOwner(owner, anchor) self.owner = owner; self.anchor = anchor end
-    function env.GameTooltip:ClearLines() self.lines = {} end
-    function env.GameTooltip:AddLine(text) table.insert(self.lines, text) end
+    function env.GameTooltip:ClearLines() self.lines = {}; self.colors = {} end
+    function env.GameTooltip:AddLine(text, r, g, b)
+        assert(type(text) == "string", "AddLine expects a string")
+        table.insert(self.lines, text)
+        table.insert(self.colors, { r, g, b })
+    end
+    function env.GameTooltip:AddDoubleLine(left, right, lr, lg, lb, rr, rg, rb)
+        assert(type(left) == "string" and type(right) == "string", "AddDoubleLine expects two strings")
+        table.insert(self.lines, left .. " | " .. right)
+        table.insert(self.colors, { left = { lr, lg, lb }, right = { rr, rg, rb } })
+    end
     function env.GameTooltip:Show() self.shown = true end
     function env.GameTooltip:Hide() self.shown = false end
 
@@ -276,10 +287,14 @@ function M.newWorld(opts)
     if not opts.noSettingsApi then
         local nextID = 100
         env.Settings = { VarType = { String = "string" } }
+        -- A category comes with its layout: the rows of the panel, in order.
         function env.Settings.RegisterVerticalLayoutCategory(name)
             nextID = nextID + 1
             local id = nextID
-            return { name = name, GetID = function() return id end }
+            local layout = { initializers = {} }
+            function layout:AddInitializer(initializer) table.insert(self.initializers, initializer) end
+            W.layout = layout
+            return { name = name, GetID = function() return id end, layout = layout }, layout
         end
         function env.Settings.RegisterAddOnSetting(category, variable, key, tbl, varType, name, default)
             assert(varType == "string", "unexpected setting type: " .. tostring(varType))
@@ -296,9 +311,35 @@ function M.newWorld(opts)
         end
         function env.Settings.CreateColorSwatch(category, setting, tooltip)
             setting.swatch = { tooltip = tooltip }
+            category.layout:AddInitializer({ setting = setting })
         end
         function env.Settings.RegisterAddOnCategory(category) W.registeredCategory = category end
         function env.Settings.OpenToCategory(id) W.openedCategory = id end
+        if not opts.noSectionHeaders then
+            function env.CreateSettingsListSectionHeaderInitializer(name, tooltip)
+                return { data = { name = name, tooltip = tooltip } }
+            end
+        end
+    end
+    -- Rows of the settings panel, as shown when it opens: "# header" or the
+    -- setting's name. A header's text comes from customNameUpdateFunc if set
+    -- (SettingsListSectionHeaderMixin:Init).
+    function W.panelRows()
+        local rows = {}
+        for _, init in ipairs(W.layout and W.layout.initializers or {}) do
+            if init.setting then
+                rows[#rows + 1] = init.setting.name
+            else
+                local name = init.customNameUpdateFunc and init.customNameUpdateFunc() or init.data.name
+                rows[#rows + 1] = "# " .. name
+            end
+        end
+        return rows
+    end
+    -- Tooltip of a header of the settings panel.
+    function W.panelHeaderTooltip(index)
+        local init = W.layout.initializers[index]
+        return init and init.data and init.data.tooltip
     end
     env.DailyXPBarSettings = deepcopy(opts.savedSettings)
 

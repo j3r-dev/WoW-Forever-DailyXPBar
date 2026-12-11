@@ -1,9 +1,26 @@
--- Settings panel (Options > AddOns > DailyXPBar): one color picker per zone.
+-- Settings panel (Options > AddOns > DailyXPBar): when the next day starts, then
+-- one color picker per zone.
 local _, ns = ...
 local L = ns.L
 
 local optionsCategory -- category registered in Blizzard's settings
 local optionsError    -- why registration failed, for /dxp diag
+
+-- "New day at 05:00 (in 9 h 12 min)"
+local function newDayText()
+    return L.OPTIONS_NEW_DAY:format(ns.describeDayEnd())
+end
+
+-- Section header of the panel. nameFunc: the text is computed again each time
+-- the panel shows it. Without the game's section headers, or if they fail, the
+-- panel goes without them.
+local function addHeader(layout, name, tooltip, nameFunc)
+    pcall(function()
+        local initializer = CreateSettingsListSectionHeaderInitializer(name, tooltip)
+        initializer.customNameUpdateFunc = nameFunc
+        layout:AddInitializer(initializer)
+    end)
+end
 
 local function registerOptions()
     local S = Settings
@@ -14,7 +31,9 @@ local function registerOptions()
         return
     end
     local stringType = (S.VarType and S.VarType.String) or "string"
-    local category = S.RegisterVerticalLayoutCategory("DailyXPBar")
+    local category, layout = S.RegisterVerticalLayoutCategory("DailyXPBar")
+    addHeader(layout, newDayText(), L.OPTIONS_NEW_DAY_TOOLTIP, newDayText)
+    addHeader(layout, L.OPTIONS_COLORS)
     for _, entry in ipairs(ns.COLOR_SETTINGS) do
         local setting = S.RegisterAddOnSetting(category, entry.variable, entry.key, ns.settings,
             stringType, entry.name, entry.default)

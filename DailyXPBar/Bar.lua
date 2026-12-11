@@ -48,41 +48,70 @@ function ns.buildBarText(s)
     return text
 end
 
+-- Tooltip colors: labels in gold and values in white, like Blizzard's tooltips;
+-- today's XP in green and rested XP in blue, like the bar's default colors.
+local GOLD  = { 1, 0.82, 0 }
+local WHITE = { 1, 1, 1 }
+local GREEN = { 0.1, 0.8, 0.3 }
+local BLUE  = { 0.4, 0.6, 1 }
+local GREY  = { 0.5, 0.5, 0.5 }
+
+-- One line: the label on the left, the value aligned on the right.
+local function addPair(tooltip, label, value, valueColor)
+    local r, g, b = unpack(valueColor or WHITE)
+    tooltip:AddDoubleLine(label, value, GOLD[1], GOLD[2], GOLD[3], r, g, b)
+end
+
+-- Space between two blocks.
+local function addGap(tooltip)
+    tooltip:AddLine(" ")
+end
+
+-- Blocks: the level, today, the pace (after 5 minutes of play), rested XP. No
+-- title: the first line, in the tooltip's larger font, is the level.
 local function fillTooltip(tooltip, s)
     local db, fmtInt = ns.db, ns.fmtInt
-    tooltip:AddLine(L.TT_TITLE, 1, 0.82, 0)
     if not s.valid or not ns.hasSnapshot() then
         tooltip:AddLine(L.TT_UNREADABLE, 1, 0.3, 0.3, true)
-        tooltip:AddLine(L.TT_RIGHT_CLICK, 0.5, 0.5, 0.5)
+        addGap(tooltip)
+        tooltip:AddLine(L.TT_RIGHT_CLICK, unpack(GREY))
         return
     end
-    tooltip:AddLine(L.TT_LEVEL:format(s.level, db.startLevel), 1, 1, 1)
-    tooltip:AddLine(L.TT_XP:format(fmtInt(s.xp), fmtInt(s.max), ns.fmtPercent(s.xp, s.max)), 1, 1, 1)
-    tooltip:AddLine(L.TT_GAINED:format(fmtInt(db.gainedXP or 0)), 0.1, 0.8, 0.3)
-    tooltip:AddLine(L.TT_REMAINING:format(s.level + 1, fmtInt(s.max - s.xp)), 1, 1, 1)
+    addPair(tooltip, L.TT_LEVEL:format(s.level), ns.fmtPercent(s.xp, s.max))
+    addPair(tooltip, L.TT_XP, fmtInt(s.xp) .. " / " .. fmtInt(s.max))
+    addPair(tooltip, L.TT_REMAINING:format(s.level + 1), L.TT_XP_AMOUNT:format(fmtInt(s.max - s.xp)))
+
+    addGap(tooltip)
+    addPair(tooltip, L.TT_GAINED, L.TT_XP_AMOUNT:format(fmtInt(db.gainedXP or 0)), GREEN)
+    addPair(tooltip, L.TT_DAY_START, L.TT_DAY_START_LEVEL:format(db.startLevel))
+
     local perHour, measured = ns.getPace()
     if perHour then
-        local minutes = math.floor(measured / 60)
+        addGap(tooltip)
+        local label = L.TT_PACE:format(math.floor(measured / 60))
         if perHour > 0 then
-            tooltip:AddLine(L.TT_PACE:format(minutes, fmtInt(perHour + 0.5)), 1, 1, 1)
-            tooltip:AddLine(L.TT_LEVEL_IN:format(s.level + 1,
-                ns.fmtDuration((s.max - s.xp) / perHour * 3600)), 1, 1, 1)
+            addPair(tooltip, label, L.TT_PACE_VALUE:format(fmtInt(perHour + 0.5)))
+            addPair(tooltip, L.TT_LEVEL_IN:format(s.level + 1),
+                L.TT_LEVEL_IN_VALUE:format(ns.fmtDuration((s.max - s.xp) / perHour * 3600)))
         else
-            tooltip:AddLine(L.TT_PACE_NONE:format(minutes), 1, 1, 1)
+            addPair(tooltip, label, L.TT_PACE_NONE)
         end
     end
+
+    addGap(tooltip)
+    local rested = L.TT_RESTED_NONE
     if s.rested == nil then
-        tooltip:AddLine(L.TT_RESTED_UNREADABLE, 0.4, 0.6, 1)
+        rested = L.TT_RESTED_UNREADABLE
     elseif s.rested > 0 then
-        tooltip:AddLine(L.TT_RESTED:format(fmtInt(s.rested), ns.fmtPercent(s.rested, s.max)), 0.4, 0.6, 1)
-    else
-        tooltip:AddLine(L.TT_RESTED_NONE, 0.4, 0.6, 1)
+        rested = L.TT_RESTED_VALUE:format(fmtInt(s.rested), ns.fmtPercent(s.rested, s.max))
     end
+    addPair(tooltip, L.TT_RESTED, rested, BLUE)
     if ns.readBool(IsResting) then
-        tooltip:AddLine(L.TT_RESTING, 0.4, 0.6, 1)
+        tooltip:AddLine(L.TT_RESTING, unpack(BLUE))
     end
-    tooltip:AddLine(L.TT_NEW_DAY:format(date("%H:%M", db.dayEnd)), 0.5, 0.5, 0.5)
-    tooltip:AddLine(L.TT_RIGHT_CLICK, 0.5, 0.5, 0.5)
+
+    addGap(tooltip)
+    tooltip:AddLine(L.TT_RIGHT_CLICK, unpack(GREY))
 end
 
 ---------------------------------------------------------------------------

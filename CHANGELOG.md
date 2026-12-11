@@ -2,6 +2,12 @@
 
 Changes of each version of DailyXPBar, newest first. Each section is also the changelog of the version on GitHub and CurseForge.
 
+## 1.2.0
+
+- **Easier to read tooltip**: each label is on the left and its value on the right, and the lines are grouped in blocks (level, today, pace, rested XP) separated by a blank line. The "Today's XP" title is gone: the level comes first. The level you started the day at now has its own line, in the "today" block.
+- The time of the next day (daily server reset) moved from the tooltip to the top of the settings (**Options > AddOns > DailyXPBar**, or right-click the bar), with the time left until then. Hover it to see how the day is counted. `/dxp` still shows it too.
+- The colors of the settings are now under a **Colors** heading.
+
 ## 1.1.0
 
 ### New: XP pace
