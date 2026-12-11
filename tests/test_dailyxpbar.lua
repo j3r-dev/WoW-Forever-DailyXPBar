@@ -73,7 +73,7 @@ eq(#W.printed, 0, "login: no compatibility message")
 W.state.xp = 12345
 xpEvent(W)
 eq(W.text(), "Lvl 23 — 49.3% (+12.0% today)", "gain: text")
-rested, today, before = W.fills()
+today, before = select(2, W.fills())
 near(before, 0.373, "gain: purple zone unchanged")
 near(today, 0.4938, "gain: green zone")
 eq(W.db().gainedXP, 3020, "gain: total")
@@ -100,7 +100,7 @@ W.state.level = 24
 W.fire("PLAYER_LEVEL_UP", 24); W.fire("PLAYER_XP_UPDATE", "player"); W.advance(1)
 eq(W.db().gainedXP, 3020 + (25000 - 12345) + 5850, "level up: total after levelling")
 eq(W.text(), "Lvl 24 — 23.4% (+1 lvl today) · rested 25.0%", "level up: text")
-rested, today, before = W.fills()
+today, before = select(2, W.fills())
 eq(before, 0, "level up: no purple zone")
 near(today, 0.234, "level up: everything is green")
 
@@ -257,9 +257,9 @@ W.fire("ENABLE_XP_GAIN"); W.advance(1)
 check(W.bar():IsShown(), "XP enabled again: bar shown again")
 
 local INACTIVE = "inactive on this character: max level reached."
-local function countPrinted(W, text)
+local function countPrinted(world, text)
     local n = 0
-    for _, line in ipairs(W.printed) do if line:find(text, 1, true) then n = n + 1 end end
+    for _, line in ipairs(world.printed) do if line:find(text, 1, true) then n = n + 1 end end
     return n
 end
 
@@ -722,21 +722,21 @@ end
 
 -- 23. XP pace: XP gained over the last 30 minutes of play, AFK time excluded ------------------
 local T0 = W.at(2026, 12, 9, 15, 0) -- login time of a new world
-local function goTo(W, t) W.advance(t - W.now) end
+local function goTo(world, t) world.advance(t - world.now) end
 local function closeTo(actual, expected, msg)
     check(type(actual) == "number" and math.abs(actual - expected) < 0.01,
         ("%s (expected %s, actual %s)"):format(msg, tostring(expected), tostring(actual)))
 end
 -- Pace lines of the tooltip (English or French), joined by " ; ".
-local function paceLines(W)
+local function paceLines(world)
     local out = {}
-    for _, line in ipairs(W.hover()) do
+    for _, line in ipairs(world.hover()) do
         if line:find("^Pace") or line:find("^Rythme") or line:find("^Level %d+ in |")
                 or line:find("^Niveau %d+ dans |") then
             out[#out + 1] = line
         end
     end
-    W.bar().scripts.OnLeave(W.bar())
+    world.bar().scripts.OnLeave(world.bar())
     return table.concat(out, " ; ")
 end
 

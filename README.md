@@ -239,8 +239,11 @@ WoW-Forever-DailyXPBar/
 ├── README.md
 ├── CHANGELOG.md              ← changes of each version
 ├── LICENSE
-├── .github/workflows/
-│   └── build.yml             ← CI: tests, zip, GitHub release
+├── .luacheckrc               ← Luacheck configuration (static analysis)
+├── .github/
+│   ├── workflows/
+│   │   └── build.yml         ← CI: Luacheck, tests, zip, GitHub release
+│   └── luacheck-matcher.json ← Luacheck warnings as annotations of the CI
 ├── scripts/
 │   ├── package.sh            ← builds the addon zip in dist/
 │   └── changelog.sh          ← prints a version's section of CHANGELOG.md
@@ -278,11 +281,17 @@ pip install lupa
 python tests/run.py
 ```
 
+**Static analysis**: [Luacheck](https://github.com/lunarmodules/luacheck) checks the Lua code: undefined or accidental global variables, unused variables, shadowing, line length. Its configuration, `.luacheckrc`, lists the game functions the addon uses: add a new one there when the addon starts using it. Install it with `sudo apt install lua-check` (or `luarocks install luacheck`), then run it from the repository root:
+
+```bash
+luacheck .
+```
+
 Bump `## Version` in `DailyXPBar.toc` on every change to the addon's files (`DailyXPBar` folder): `/dxp diag` shows the version, which tells which version is loaded in game. Describe the change for players in the version's section of [CHANGELOG.md](CHANGELOG.md) (`## 1.1.0`). A change to the tests, the CI or the documentation alone doesn't need a new version. Versions follow [semantic versioning](https://semver.org/): the last number goes up for a fix (1.0.3), the middle one for a new feature (1.1.0), the first one for an incompatible change (2.0.0).
 
 ### Release
 
-The [Build](.github/workflows/build.yml) workflow runs the tests, checks that `CHANGELOG.md` has a section for the version, and builds the zip on every push and pull request. The zip is attached to the run, as `DailyXPBar-<version>-<branch>.zip` in its artifacts. It contains the `DailyXPBar` folder and the license. `<branch>` is the branch name, normalized: lowercase, `a-z` and `0-9` kept, anything else turned into `-`, cut to its first 8 characters (`feature/Max-Level` gives `feature`). The zip of a release has no suffix: `DailyXPBar-<version>.zip`.
+The [Build](.github/workflows/build.yml) workflow runs Luacheck and the tests, checks that `CHANGELOG.md` has a section for the version, and builds the zip on every push and pull request. The zip is attached to the run, as `DailyXPBar-<version>-<branch>.zip` in its artifacts. It contains the `DailyXPBar` folder and the license. `<branch>` is the branch name, normalized: lowercase, `a-z` and `0-9` kept, anything else turned into `-`, cut to its first 8 characters (`feature/Max-Level` gives `feature`). The zip of a release has no suffix: `DailyXPBar-<version>.zip`.
 
 To publish a version:
 

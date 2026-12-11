@@ -19,6 +19,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Static analysis of the Lua code (.luacheckrc). Each warning also shows
+      # as an annotation on the run and in pull requests.
+      - name: Register the Luacheck annotations
+        run: echo "::add-matcher::.github/luacheck-matcher.json"
+
+      - name: Lint the Lua code
+        uses: lunarmodules/luacheck@v1.2.0
+        with:
+          args: --formatter plain .
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'

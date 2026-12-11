@@ -204,9 +204,9 @@ function M.newWorld(opts)
         function region:GetAlpha() return self.alpha end
         parent.regions[#parent.regions + 1] = region
     end
-    function Frame:CreateTexture(name, layer)
+    function Frame.CreateTexture(frame, _, layer)
         local tex = { layer = layer, points = {} }
-        addAlpha(tex, self)
+        addAlpha(tex, frame)
         function tex:SetAllPoints() self.points = { "ALL" } end
         function tex:ClearAllPoints() self.points = {} end
         function tex:SetPoint(...) self.points[#self.points + 1] = { ... } end
@@ -214,17 +214,17 @@ function M.newWorld(opts)
         function tex:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
         return tex
     end
-    function Frame:CreateFontString()
+    function Frame.CreateFontString(frame)
         local fs = { text = nil }
-        addAlpha(fs, self)
+        addAlpha(fs, frame)
         function fs:SetFont(path, size, flags) self.font = path; self.size = size; self.flags = flags end
         function fs:GetFont() return self.font, self.size, self.flags end
         function fs:SetFontObject(o) self.fontObject = o end
-        function fs:SetTextColor() end
-        function fs:SetPoint() end
+        fs.SetTextColor = function() end
+        fs.SetPoint = function() end
         function fs:SetText(t) self.text = t end
         function fs:GetText() return self.text end
-        self.fontStrings[#self.fontStrings + 1] = fs
+        frame.fontStrings[#frame.fontStrings + 1] = fs
         return fs
     end
 
