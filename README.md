@@ -20,9 +20,11 @@ Current version: **1.1.0**. Available in English and French (used automatically 
 | Game | World of Warcraft: Forever 1.60.1 (interface number `16001`) |
 | Folder | `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\DailyXPBar\` |
 
-Download `DailyXPBar-<version>.zip` from the [releases](https://github.com/j3r-dev/WoW-Forever-DailyXPBar/releases) and extract it into `Interface\AddOns`, which gives `Interface\AddOns\DailyXPBar\DailyXPBar.toc`. Then restart the game.
+**With CurseForge** (updates included): install DailyXPBar from the CurseForge app, or from its [CurseForge page](https://www.curseforge.com/wow/addons/dailyxpbar).
 
-From the source code: copy the `DailyXPBar` folder of this repository into `Interface\AddOns`.
+**By hand**: download `DailyXPBar-<version>.zip` from the [releases](https://github.com/j3r-dev/WoW-Forever-DailyXPBar/releases) and extract it into `Interface\AddOns`, which gives `Interface\AddOns\DailyXPBar\DailyXPBar.toc`. Then restart the game.
+
+**From the source code**: copy the `DailyXPBar` folder of this repository into `Interface\AddOns`.
 
 When updating, a `/reload` is enough if only `.lua` files changed. If `DailyXPBar.toc` changed (new files or saved variables, for instance), restart the game.
 
@@ -282,7 +284,7 @@ To publish a version:
 1. Set the version in `## Version` of `DailyXPBar.toc` and in "Current version" at the top of this README, and describe it in its `## <version>` section of `CHANGELOG.md`.
 2. Merge into `main`, then tag and push the tag: `git tag v1.1.0 && git push origin v1.1.0`.
 3. The workflow checks that the tag matches both versions and that the changelog has the section, then creates the GitHub release with the zip, and the section as notes.
-4. Upload this zip to CurseForge, with the same section as changelog (Markdown format): `scripts/changelog.sh` prints it.
+4. Upload this zip to [CurseForge](https://www.curseforge.com/wow/addons/dailyxpbar), with the same section as changelog (Markdown format): `scripts/changelog.sh` prints it.
 
 To build the zip locally (committed files only): `scripts/package.sh` writes `dist/DailyXPBar-<version>-<branch>.zip` for the current branch, and `scripts/package.sh ""` writes the release zip, without suffix.
 
