@@ -1,10 +1,10 @@
 ## Interface: 16001
 ## Title: DailyXPBar
 ## Author: j3r
-## Notes: XP bar showing level progress, XP earned today, rested XP and XP pace.
-## Notes-frFR: Barre d'XP avec pourcentage d'avancement, XP gagnée aujourd'hui, XP de repos et rythme d'XP.
+## Notes: XP bar showing level progress, XP earned today, rested XP (time until full) and XP pace.
+## Notes-frFR: Barre d'XP avec pourcentage d'avancement, XP gagnée aujourd'hui, XP de repos (temps avant le plein) et rythme d'XP.
 ## IconTexture: Interface\AddOns\DailyXPBar\Icon
-## Version: 1.2.0
+## Version: 1.3.0
 ## X-License: MIT
 ## SavedVariables: DailyXPBarSettings
 ## SavedVariablesPerCharacter: DailyXPBarDB
@@ -14,6 +14,7 @@ Locales\frFR.lua
 Core.lua
 Data.lua
 Pace.lua
+Rest.lua
 Bar.lua
 BlizzardBars.lua
 Options.lua

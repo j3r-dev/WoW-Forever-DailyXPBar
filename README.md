@@ -6,10 +6,10 @@ An addon for **World of Warcraft: Forever** that replaces the default experience
 
 - shows your **progress through the level** as a percentage;
 - colors the **XP gained today** differently;
-- shows the available **rested XP**;
+- shows the available **rested XP**, and while you rest, the time until it is full;
 - gives your **XP pace** over the last 30 minutes of play, and the time left to the next level at that pace.
 
-Current version: **1.2.0**. Available in English and French (used automatically on a French client).
+Current version: **1.3.0**. Available in English and French (used automatically on a French client).
 
 ---
 
@@ -56,7 +56,7 @@ The bar represents the current level, from 0% on the left to 100% on the right:
 | Level(s) gained today | `Lvl 24 — 23.4% (+1 lvl today)` |
 | With rested XP | `… · rested 25.0%` (can go over 100%) |
 
-**Tooltip on hover**: a label on the left and its value on the right, in blocks: the level, today, the pace, rested XP. The level line comes first, in the larger font WoW gives the first line of a tooltip.
+**Tooltip on hover**: a label on the left and its value on the right, in blocks: the level, today, the pace, rested XP (with the time until full while resting). The level line comes first, in the larger font WoW gives the first line of a tooltip.
 
 ```
 Level 24                          23.4%
@@ -70,6 +70,7 @@ Pace (last 30 min)          12,540 XP/h
 Level 25 in            about 1 h 32 min
 
 Rested XP              6,250 XP (25.0%)
+Fully rested in           about 8 d 8 h
 You are resting.
 
 Right-click: settings
@@ -80,6 +81,8 @@ Labels are in gold and values in white, like Blizzard's tooltips; today's XP is 
 **The day** starts at the **daily server reset**, at the time given by the game. For European realms, that is 05:00 Paris time in winter and 06:00 in summer. The settings and `/dxp` show when the next day starts. The starting point is the character's state at the first login after the reset, or at the reset if the character is online. It is saved per character and kept across `/reload` and logouts. If the game doesn't provide the reset time, the day starts at midnight (computer time).
 
 **The pace** is the XP gained over the **last 30 minutes of play**, as XP per hour. It counts all XP: monsters, quests, exploration. Only play time counts: time AFK, offline, or while XP is disabled is left out, so the 30 minutes can span a `/reload` or two sessions. The tooltip shows it after 5 minutes of play; before 30 minutes, it is measured over the play time so far (`Pace (last 12 min)`). With no XP over those minutes, it reads `no XP` and there is no estimate. The estimate assumes the same pace until the next level: turning in several quests at once makes the pace jump, then drop 30 minutes later.
+
+**Rested XP**: while you rest (inn or capital city), the tooltip shows the time until rested XP is full, then `Fully rested.` once it is. You gain **5% of the level per 8 hours** of rest, up to **150% of the level**. The **Well Rested** perk of the Legacy tree increases both by 4% per rank: 5.6% per 8 hours, up to 168%, at rank 3. DailyXPBar reads the rank in game, and `/dxp diag` shows it. Durations of a day or more read in days and hours (`8 d 8 h`).
 
 ---
 
@@ -122,6 +125,7 @@ At the max level, DailyXPBar is inactive: only `/dxp config` and `/dxp diag` wor
 
 - **XP, rested, level**: the values are readable, that is, not hidden by Midnight's "secret values" restrictions, which also apply in Forever.
 - **Max level, XP disabled and AFK**: the matching functions exist. Without the AFK one, the time AFK counts as play time in the pace.
+- **Rest**: the rank of the Well Rested perk is readable; the line also gives the speed and the maximum of rested XP used for the time until fully rested. Otherwise, the values without the perk are used. An account without a Legacy tree yet counts as rank 0.
 - **Settings menu**: it is registered in the game's settings. Otherwise, the default colors are used.
 - **Day start**: the time of the next daily reset is known (`C_DateAndTime.GetSecondsUntilDailyReset`). Otherwise, midnight is used.
 - **Blizzard bar**: Blizzard's bar is found, and the check tells which container shows XP.
@@ -173,6 +177,13 @@ At the max level, DailyXPBar goes to sleep until the end of the session: it unre
 - **Estimate** = XP left in the level / pace, rounded to the minute.
 - **XP found at login**: the first update of a session finds the XP gained while DailyXPBar wasn't running, after a game crash (the saved variables weren't written) or with the addon disabled. It counts in today's total but not in the pace, since the clock didn't run during that time.
 - The pace doesn't depend on the day: the daily reset and `/dxp reset` leave it alone.
+
+### Rested XP
+
+- **Time until full** (resting only, `IsResting()`) = (maximum × `max` − `rested`) / `max` / speed. Within 1 XP of the maximum, rested XP is full (rounding); more than 1 XP above it, the maximum isn't the expected one and there is no estimate.
+- **Speed and maximum**: 5% of the level per 8 hours and 150% of the level, both multiplied by `1 + 0.04 × rank` of the Well Rested perk. The speed was checked in game at rank 3: 2,994 XP gained in about 3 h 10 min offline at level 48 (135,100 XP), that is 5.6% per 8 hours.
+- **Rank of the perk**: `C_Traits.GetNodeInfo(configID, 110301).currentRank`, where `configID` is `C_Traits.GetConfigIDByTreeID(1188)` (Adventure tree; the spell of the perk is 1225478). It is read each time the tooltip shows, so a change of rank applies at once. Without a `configID`, the account has no Legacy tree yet: rank 0.
+- **Pitfall**: at `PLAYER_LOGOUT`, the character has already left the world (`PLAYER_LEAVING_WORLD`). A first version read rested XP there to measure the speed, and never saved anything.
 
 ### Saved data
 
@@ -259,6 +270,7 @@ WoW-Forever-DailyXPBar/
 │   ├── Core.lua              ← shared state, careful API reads, number formatting
 │   ├── Data.lua              ← the day and its saved data
 │   ├── Pace.lua              ← XP pace over the last 30 minutes of play
+│   ├── Rest.lua              ← rested XP: time until full
 │   ├── Bar.lua               ← the bar: fills, ticks, colors, text, tooltip
 │   ├── BlizzardBars.lua      ← placement over Blizzard's bars, Edit Mode
 │   ├── Options.lua           ← settings panel
@@ -274,7 +286,7 @@ The files share the addon table (`local ADDON_NAME, ns = ...`) and only create t
 
 **Translations**: every displayed string is in `Locales/enUS.lua`. A translation is a file that only applies on its client language (`GetLocale()`) and replaces the strings it defines; missing strings stay in English. Add the file to `DailyXPBar.toc` after `enUS.lua`.
 
-**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), Edit Mode, tracked reputation, missing Blizzard bar, settings panel, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
+**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), Edit Mode, tracked reputation, missing Blizzard bar, settings panel, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
 
 ```bash
 pip install lupa
@@ -311,6 +323,10 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 - [ ] Max level reached: the bar goes away, Blizzard's bars come back, and the chat says DailyXPBar is inactive.
 - [x] Pace: in the first 30 minutes of play, `/afk` for a few minutes, then back: the minutes in brackets (`last … min`) haven't moved meanwhile.
 - [x] Pace: after a `/reload`, the tooltip shows the same pace.
+- [x] Rested XP: in a rest area, the tooltip shows `Fully rested in`.
+- [x] Rested XP: 5.6% of the level per 8 h with rank 3 of the Well Rested perk.
+- [x] Rested XP: `/dxp diag` shows the rank of the Well Rested perk.
+- [ ] Rested XP: it stops at 150% of the level, or 168% with rank 3 of the perk, and the tooltip then says `Fully rested.`
 
 ---
 

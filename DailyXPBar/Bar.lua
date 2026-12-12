@@ -67,8 +67,9 @@ local function addGap(tooltip)
     tooltip:AddLine(" ")
 end
 
--- Blocks: the level, today, the pace (after 5 minutes of play), rested XP. No
--- title: the first line, in the tooltip's larger font, is the level.
+-- Blocks: the level, today, the pace (after 5 minutes of play), rested XP (with
+-- the time until full while resting). No title: the first line, in the
+-- tooltip's larger font, is the level.
 local function fillTooltip(tooltip, s)
     local db, fmtInt = ns.db, ns.fmtInt
     if not s.valid or not ns.hasSnapshot() then
@@ -92,7 +93,7 @@ local function fillTooltip(tooltip, s)
         if perHour > 0 then
             addPair(tooltip, label, L.TT_PACE_VALUE:format(fmtInt(perHour + 0.5)))
             addPair(tooltip, L.TT_LEVEL_IN:format(s.level + 1),
-                L.TT_LEVEL_IN_VALUE:format(ns.fmtDuration((s.max - s.xp) / perHour * 3600)))
+                L.TT_ABOUT:format(ns.fmtDuration((s.max - s.xp) / perHour * 3600)))
         else
             addPair(tooltip, label, L.TT_PACE_NONE)
         end
@@ -107,6 +108,12 @@ local function fillTooltip(tooltip, s)
     end
     addPair(tooltip, L.TT_RESTED, rested, BLUE)
     if ns.readBool(IsResting) then
+        local untilFull = ns.timeToFullRest(s)
+        if untilFull == 0 then
+            tooltip:AddLine(L.TT_RESTED_FULL, unpack(BLUE))
+        elseif untilFull then
+            addPair(tooltip, L.TT_RESTED_FULL_IN, L.TT_ABOUT:format(ns.fmtDuration(untilFull)), BLUE)
+        end
         tooltip:AddLine(L.TT_RESTING, unpack(BLUE))
     end
 

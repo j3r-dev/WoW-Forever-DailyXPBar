@@ -118,6 +118,7 @@ eq(table.concat(tip, "\n"), table.concat({
     "Start of day | level 23",
     " ",
     "Rested XP | 6,250 XP (25.0%)",
+    "Fully rested in | about 8 d 8 h",
     "You are resting.",
     " ",
     "Right-click: settings",
@@ -133,8 +134,10 @@ rgb(tipColors[2].left, 1, 0.82, 0, "tooltip: gold label")
 rgb(tipColors[2].right, 1, 1, 1, "tooltip: white value")
 rgb(tipColors[5].right, 0.1, 0.8, 0.3, "tooltip: today's XP in green")
 rgb(tipColors[8].right, 0.4, 0.6, 1, "tooltip: rested XP in blue")
-rgb(tipColors[9], 0.4, 0.6, 1, "tooltip: resting in blue")
-rgb(tipColors[11], 0.5, 0.5, 0.5, "tooltip: grey hint")
+rgb(tipColors[9].left, 1, 0.82, 0, "tooltip: time until fully rested, gold label")
+rgb(tipColors[9].right, 0.4, 0.6, 1, "tooltip: time until fully rested in blue")
+rgb(tipColors[10], 0.4, 0.6, 1, "tooltip: resting in blue")
+rgb(tipColors[12], 0.5, 0.5, 0.5, "tooltip: grey hint")
 W.state.xp = 6000
 xpEvent(W)
 contains(W.env.GameTooltip.lines, "XP | 6,000 / 25,000", "tooltip: updated while hovering")
@@ -637,6 +640,7 @@ eq(table.concat(ftip, "\n"), table.concat({
     "Début de journée | niveau 23",
     " ",
     "XP de repos | 6 250 XP (25,0 %)",
+    "Repos plein dans | 8 j 8 h environ",
     "Vous vous reposez.",
     " ",
     "Clic droit : configuration",
@@ -743,7 +747,10 @@ end
 eq(W.ns.fmtDuration(5520), "1 h 32 min", "duration: hours and minutes")
 eq(W.ns.fmtDuration(2535), "42 min", "duration: minutes only")
 eq(W.ns.fmtDuration(10), "1 min", "duration: at least one minute")
-eq(W.ns.fmtDuration(25 * 3600), "25 h 00 min", "duration: no days")
+eq(W.ns.fmtDuration(86369), "23 h 59 min", "duration: hours up to a day")
+eq(W.ns.fmtDuration(86370), "1 d 0 h", "duration: days from a day on, rounded to the hour")
+eq(W.ns.fmtDuration(2 * 86400 + 3 * 3600 + 1799), "2 d 3 h", "duration: days and hours, rounded down")
+eq(W.ns.fmtDuration(2 * 86400 + 3 * 3600 + 1800), "2 d 4 h", "duration: days and hours, rounded up")
 
 -- The play clock starts at login; the pace needs 5 minutes of play.
 local P = M.newWorld()
@@ -863,6 +870,118 @@ eq(paceLines(FP), "Rythme (30 dernières min) | 6 300 XP/h ; Niveau 24 dans | 1 
     "frFR: pace over 30 minutes")
 FP.slash("diag")
 contains(lastDiag(FP), "Absent (UnitIsAFK) : |cff33ff33OK|r (non)", "frFR: diag AFK")
+
+-- 24. Rested XP: time until full while resting --------------------------------------------
+-- Rested XP block of the tooltip (English or French), joined by " ; ".
+local function restLines(world)
+    local out, inBlock = {}, false
+    for _, line in ipairs(world.hover()) do
+        if line:find("^Rested XP |") or line:find("^XP de repos |") then inBlock = true end
+        if line == " " then inBlock = false end
+        if inBlock then out[#out + 1] = line end
+    end
+    world.bar().scripts.OnLeave(world.bar())
+    return table.concat(out, " ; ")
+end
+local function setRested(world, xp)
+    world.state.rested = xp
+    world.fire("UPDATE_EXHAUSTION"); world.advance(1)
+end
+
+-- Without the Well Rested perk: 5% of the level per 8 hours, up to 150% of the level.
+local R = M.newWorld({ state = { rested = 12500 } })
+R.login()
+eq(restLines(R), "Rested XP | 12,500 XP (50.0%)", "rest: no estimate outside a rest area")
+R.state.resting = true
+R.fire("PLAYER_UPDATE_RESTING"); R.advance(1)
+eq(restLines(R), "Rested XP | 12,500 XP (50.0%) ; Fully rested in | about 6 d 16 h ; You are resting.",
+    "rest: one level to go at 5% per 8 h")
+setRested(R, 37498)
+eq(restLines(R), "Rested XP | 37,498 XP (149.9%) ; Fully rested in | about 1 min ; You are resting.",
+    "rest: 2 XP before the maximum")
+setRested(R, 37499)
+eq(restLines(R), "Rested XP | 37,499 XP (149.9%) ; Fully rested. ; You are resting.",
+    "rest: full at 150% of the level, 1 XP of rounding")
+setRested(R, 37501)
+eq(restLines(R), "Rested XP | 37,501 XP (150.0%) ; Fully rested. ; You are resting.",
+    "rest: full, 1 XP above the maximum")
+setRested(R, 37502)
+eq(restLines(R), "Rested XP | 37,502 XP (150.0%) ; You are resting.",
+    "rest: above the expected maximum: no estimate")
+setRested(R, 0)
+eq(restLines(R), "Rested XP | none ; Fully rested in | about 10 d 0 h ; You are resting.",
+    "rest: from nothing, 30 periods of 8 h")
+R.slash("diag")
+contains(lastDiag(R), "Rest (Well Rested perk, C_Traits): |cff33ff33OK|r (rank 0: 5.0% of the level per 8 h, maximum 150.0%)",
+    "rest: diag, without the perk")
+local W5rr = M.newWorld({ state = { resting = true } })
+W5rr.secretFields.rested = true
+W5rr.login()
+eq(restLines(W5rr), "Rested XP | unreadable ; You are resting.", "rest: unreadable, no estimate")
+
+eq(R.ns.timeToFullRest({ valid = false, rested = 100 }), nil, "rest: no estimate without the XP of the level")
+
+-- The Well Rested perk: 4% per rank, on the speed and on the maximum. Real values
+-- read in game: rank 3, level 48.
+local RP = M.newWorld({ state = { level = 48, xp = 132564, max = 135100, rested = 7984, resting = true, perkRank = 3 } })
+RP.login()
+eq(restLines(RP), "Rested XP | 7,984 XP (5.9%) ; Fully rested in | about 9 d 16 h ; You are resting.",
+    "perk: faster, with a higher maximum")
+near(RP.ns.getRestRules(), 0.05 * 1.12 / 8, "perk: 12% faster at rank 3")
+RP.slash("diag")
+contains(lastDiag(RP), "Rest (Well Rested perk, C_Traits): |cff33ff33OK|r (rank 3: 5.6% of the level per 8 h, maximum 168.0%)",
+    "perk: diag")
+setRested(RP, 202650)
+eq(restLines(RP), "Rested XP | 202,650 XP (150.0%) ; Fully rested in | about 1 d 2 h ; You are resting.",
+    "perk: not full at 150%")
+setRested(RP, 226967)
+eq(restLines(RP), "Rested XP | 226,967 XP (167.9%) ; Fully rested. ; You are resting.", "perk: full at 168%")
+-- A rank bought or given back during the session: taken into account at once.
+RP.state.perkRank = 5
+setRested(RP, 0)
+eq(restLines(RP), "Rested XP | none ; Fully rested in | about 10 d 0 h ; You are resting.",
+    "perk: same time from nothing at any rank")
+setRested(RP, 226967)
+eq(restLines(RP), "Rested XP | 226,967 XP (167.9%) ; Fully rested in | about 16 h 00 min ; You are resting.",
+    "perk: 180% at rank 5")
+
+-- No Legacy tree yet on the account: no perk, and it isn't a problem.
+local RN = M.newWorld({ noLegacyTree = true, state = { rested = 12500, resting = true, perkRank = 3 } })
+RN.login()
+eq(restLines(RN), "Rested XP | 12,500 XP (50.0%) ; Fully rested in | about 6 d 16 h ; You are resting.",
+    "perk: no Legacy tree, values without the perk")
+check(not RN.ns.hasProblem(), "perk: no Legacy tree isn't a problem")
+
+-- Perk unreadable: values without the perk, and /dxp diag says so.
+local function perkProblem(opts, setup, reason)
+    opts.state = { rested = 12500, resting = true, perkRank = 3 }
+    local RX = M.newWorld(opts)
+    if setup then setup(RX) end
+    RX.login()
+    eq(restLines(RX), "Rested XP | 12,500 XP (50.0%) ; Fully rested in | about 6 d 16 h ; You are resting.",
+        "perk unreadable: values without the perk, " .. reason)
+    RX.slash("diag")
+    contains(lastDiag(RX), "Rest (Well Rested perk, C_Traits): |cffff3333PROBLEM|r (" .. reason
+        .. ": 5.0% of the level per 8 h, maximum 150.0%)", "perk unreadable: diag, " .. reason)
+end
+perkProblem({ noTraitsApi = true }, nil, "function missing")
+perkProblem({}, function(world) world.env.C_Traits.GetNodeInfo = nil end, "function missing")
+perkProblem({}, function(world) world.env.C_Traits.GetNodeInfo = function() error("no") end end, "call failed")
+perkProblem({}, function(world) world.env.C_Traits.GetNodeInfo = function() end end, "not found")
+perkProblem({}, function(world) world.perkNode = { ID = 0, currentRank = 0 } end, "not found")
+perkProblem({}, function(world) world.perkNode = { ID = 110301 } end, "not a number")
+perkProblem({}, function(world) world.secretFields.perkRank = true end, "secret value")
+
+-- French client.
+local FR = M.newWorld({ locale = "frFR", state = { rested = 12500, resting = true, perkRank = 3 } })
+FR.login()
+eq(restLines(FR), "XP de repos | 12 500 XP (50,0 %) ; Repos plein dans | 7 j 1 h environ ; Vous vous reposez.",
+    "frFR: time until fully rested")
+setRested(FR, 42000)
+eq(restLines(FR), "XP de repos | 42 000 XP (168,0 %) ; Repos plein. ; Vous vous reposez.", "frFR: fully rested")
+FR.slash("diag")
+contains(lastDiag(FR), "Repos (talent Bien reposé, C_Traits) : |cff33ff33OK|r (rang 3 : 5,6 % du niveau par 8 h, maximum 168,0 %)",
+    "frFR: diag, perk")
 
 print(("%d checks passed, %d failed"):format(passed, failed))
 if failed > 0 then error("tests failed") end

@@ -19,6 +19,7 @@ for key, text in pairs({
 
     DAY_END_IN = "%s (dans %d h %02d min)",
 
+    DURATION_DAYS  = "%d j %d h",
     DURATION_HOURS = "%d h %02d min",
     DURATION_MIN   = "%d min",
 
@@ -39,11 +40,13 @@ for key, text in pairs({
     TT_PACE_VALUE        = "%s XP/h",
     TT_PACE_NONE         = "aucune XP",
     TT_LEVEL_IN          = "Niveau %d dans",
-    TT_LEVEL_IN_VALUE    = "%s environ",
+    TT_ABOUT             = "%s environ",
     TT_RESTED            = "XP de repos",
     TT_RESTED_VALUE      = "%s XP (%s)",
     TT_RESTED_UNREADABLE = "illisible",
     TT_RESTED_NONE       = "aucune",
+    TT_RESTED_FULL_IN    = "Repos plein dans",
+    TT_RESTED_FULL       = "Repos plein.",
     TT_RESTING           = "Vous vous reposez.",
     TT_RIGHT_CLICK       = "Clic droit : configuration",
 
@@ -89,6 +92,9 @@ for key, text in pairs({
     DIAG_MAX_LEVEL      = "Niveau max (%s)",
     DIAG_XP_DISABLED    = "XP désactivée (IsXPUserDisabled)",
     DIAG_AFK            = "Absent (UnitIsAFK)",
+    DIAG_REST           = "Repos (talent Bien reposé, C_Traits)",
+    DIAG_REST_RANK      = "rang %d",
+    DIAG_REST_DETAIL    = "%s : %s du niveau par 8 h, maximum %s",
     DIAG_BLIZZARD_BAR   = "Barre d'origine (%s)",
     DIAG_OPTIONS        = "Menu de configuration (Settings)",
     DIAG_DAY            = "Début de journée (GetSecondsUntilDailyReset)",

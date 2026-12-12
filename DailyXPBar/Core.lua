@@ -5,6 +5,7 @@
 --   Core.lua          shared state, careful reads of the game API, number formatting
 --   Data.lua          the day and its saved data
 --   Pace.lua          XP pace over the last 30 minutes of play
+--   Rest.lua          rested XP: time until full
 --   Bar.lua           DailyXPBar's own bar: fills, ticks, colors, text, tooltip
 --   BlizzardBars.lua  placement over Blizzard's status bars, Edit Mode
 --   Options.lua       settings panel (Options > AddOns > DailyXPBar)
@@ -143,10 +144,13 @@ function ns.fmtPercent(num, den)
 end
 
 -- Rounded to the minute, at least 1 minute: 5520 -> "1 h 32 min", 2535 -> "42 min".
+-- From a day on, rounded to the hour: 183600 -> "2 d 3 h".
 function ns.fmtDuration(seconds)
     local minutes = math.max(math.floor(seconds / 60 + 0.5), 1)
     if minutes < 60 then return L.DURATION_MIN:format(minutes) end
-    return L.DURATION_HOURS:format(math.floor(minutes / 60), minutes % 60)
+    if minutes < 24 * 60 then return L.DURATION_HOURS:format(math.floor(minutes / 60), minutes % 60) end
+    local hours = math.floor(seconds / 3600 + 0.5)
+    return L.DURATION_DAYS:format(math.floor(hours / 24), hours % 24)
 end
 
 -- "?%" when the value is unknown.

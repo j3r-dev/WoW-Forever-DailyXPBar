@@ -118,6 +118,12 @@ function ns.runDiagnostics()
         add(L.DIAG_AFK, false, afkErr)
     end
 
+    local restRate, restCap, perkRank, perkErr = ns.getRestRules()
+    add(L.DIAG_REST, perkRank ~= nil, L.DIAG_REST_DETAIL:format(
+        perkRank and L.DIAG_REST_RANK:format(perkRank) or perkErr,
+        L.PERCENT:format(ns.fmtDecimal(restRate * 8 * 100)),
+        L.PERCENT:format(ns.fmtDecimal(restCap * 100))))
+
     local mainName = ns.CONTAINER_NAMES[1]
     add(L.DIAG_BLIZZARD_BAR:format(mainName), _G[mainName] ~= nil,
         _G[mainName] and L.FOUND or L.NOT_FOUND)

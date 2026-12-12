@@ -53,7 +53,7 @@ function M.newWorld(opts)
         env = env, ns = {}, timers = {}, printed = {}, eventFrames = {},
         now = opts.now or os.time({ year = 2026, month = 12, day = 9, hour = 15, min = 0, sec = 0 }),
         state = { xp = 9325, max = 25000, level = 23, rested = nil, resting = false,
-                  atMax = false, disabled = false, maxLevel = 60, afk = false },
+                  atMax = false, disabled = false, maxLevel = 60, afk = false, perkRank = 0 },
         secretFields = {},
         unknownEvents = opts.unknownEvents or {},
     }
@@ -120,19 +120,37 @@ function M.newWorld(opts)
     env.issecretvalue = function(v) return v == SECRET end
     local function val(name)
         if W.secretFields[name] then return SECRET end
+        if W.outOfWorld then return name ~= "rested" and 0 or nil end
         return W.state[name]
     end
     env.UnitXP = function(unit) assert(unit == "player"); return val("xp") end
     env.UnitXPMax = function(unit) assert(unit == "player"); return val("max") end
     env.UnitLevel = function(unit) assert(unit == "player"); return val("level") end
     env.GetXPExhaustion = function() return val("rested") end
-    env.IsResting = function() return W.state.resting end
+    env.IsResting = function() return W.state.resting and not W.outOfWorld end
     env.IsXPUserDisabled = function() return W.state.disabled end
     if not opts.noAfkApi then
         env.UnitIsAFK = function(unit) return unit == "player" and val("afk") end
     end
     if not opts.noAtMaxApi then
         env.IsPlayerAtEffectiveMaxLevel = function() return W.state.atMax end
+    end
+    -- Legacy tree: rank of the Well Rested perk (W.state.perkRank). Without
+    -- opts.noLegacyTree, the account has a tree; W.perkNode replaces the node's data.
+    if not opts.noTraitsApi then
+        env.C_Traits = {
+            GetConfigIDByTreeID = function(treeID)
+                assert(treeID == 1188)
+                if opts.noLegacyTree then return end
+                return 77
+            end,
+            GetNodeInfo = function(configID, nodeID)
+                assert(configID == 77)
+                if W.perkNode then return W.perkNode end
+                if nodeID ~= 110301 then return { ID = 0, currentRank = 0 } end
+                return { ID = nodeID, currentRank = val("perkRank"), maxRanks = 5 }
+            end,
+        }
     end
     env.GetMaxLevelForPlayerExpansion = function() return W.state.maxLevel end
 
@@ -423,9 +441,13 @@ function M.newWorld(opts)
         W.state.afk = afk
         W.fire("PLAYER_FLAGS_CHANGED", "player")
     end
-    -- Logout or /reload: the saved data, as written by the game.
+    -- Logout or /reload: the saved data, as written by the game. PLAYER_LOGOUT
+    -- comes once the character has left the world: the game no longer gives its XP,
+    -- nor says it is resting.
     function W.logout()
+        W.outOfWorld = true
         W.fire("PLAYER_LOGOUT")
+        W.outOfWorld = nil
         return deepcopy(env.DailyXPBarDB)
     end
     function W.slash(msg) env.SlashCmdList.DAILYXPBAR(msg) end

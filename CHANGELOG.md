@@ -2,6 +2,26 @@
 
 Changes of each version of DailyXPBar, newest first. Each section is also the changelog of the version on GitHub and CurseForge.
 
+## 1.3.0
+
+### New: time until fully rested
+
+While you rest in an inn or a capital city, the tooltip shows how long until your rested XP is full:
+
+    Rested XP           6,250 XP (25.0%)
+    Fully rested in        about 8 d 8 h
+    You are resting.
+
+- You gain 5% of the level per 8 hours of rest, up to 150% of the level. Once rested XP is full, the tooltip says **Fully rested.**
+- The **Well Rested** perk of your Legacy tree is taken into account: 4% faster per rank, with a maximum 4% higher.
+
+### Other changes
+
+- `/dxp diag` shows the rank of the Well Rested perk, with the rest speed and the maximum used.
+- Durations of a day or more read in days and hours: `Level 25 in about 1 d 3 h`.
+
+**After updating, restart the game**: a `/reload` isn't enough for this version.
+
 ## 1.2.0
 
 - **Easier to read tooltip**: each label is on the left and its value on the right, and the lines are grouped in blocks (level, today, pace, rested XP) separated by a blank line. The "Today's XP" title is gone: the level comes first. The level you started the day at now has its own line, in the "today" block.

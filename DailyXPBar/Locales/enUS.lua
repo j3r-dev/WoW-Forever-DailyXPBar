@@ -20,7 +20,8 @@ ns.L = {
     -- End of the day: "05:00 (in 9 h 12 min)"
     DAY_END_IN = "%s (in %d h %02d min)",
 
-    -- Durations: "1 h 32 min", "42 min"
+    -- Durations: "2 d 3 h", "1 h 32 min", "42 min"
+    DURATION_DAYS  = "%d d %d h",
     DURATION_HOURS = "%d h %02d min",
     DURATION_MIN   = "%d min",
 
@@ -43,11 +44,13 @@ ns.L = {
     TT_PACE_VALUE        = "%s XP/h",
     TT_PACE_NONE         = "no XP",
     TT_LEVEL_IN          = "Level %d in",
-    TT_LEVEL_IN_VALUE    = "about %s",
+    TT_ABOUT             = "about %s",
     TT_RESTED            = "Rested XP",
     TT_RESTED_VALUE      = "%s XP (%s)",
     TT_RESTED_UNREADABLE = "unreadable",
     TT_RESTED_NONE       = "none",
+    TT_RESTED_FULL_IN    = "Fully rested in",
+    TT_RESTED_FULL       = "Fully rested.",
     TT_RESTING           = "You are resting.",
     TT_RIGHT_CLICK       = "Right-click: settings",
 
@@ -96,6 +99,9 @@ ns.L = {
     DIAG_MAX_LEVEL      = "Max level (%s)",
     DIAG_XP_DISABLED    = "XP disabled (IsXPUserDisabled)",
     DIAG_AFK            = "AFK (UnitIsAFK)",
+    DIAG_REST           = "Rest (Well Rested perk, C_Traits)",
+    DIAG_REST_RANK      = "rank %d",
+    DIAG_REST_DETAIL    = "%s: %s of the level per 8 h, maximum %s",
     DIAG_BLIZZARD_BAR   = "Blizzard bar (%s)",
     DIAG_OPTIONS        = "Settings menu (Settings)",
     DIAG_DAY            = "Day start (GetSecondsUntilDailyReset)",
