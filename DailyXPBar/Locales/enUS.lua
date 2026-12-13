@@ -74,6 +74,7 @@ ns.L = {
 
     -- /dxp commands
     SUMMARY_NOT_TRACKED = "XP not tracked (XP gain disabled).",
+    LEVEL_REACHED       = "level %d reached in %s of play time.",
     INACTIVE            = "inactive on this character: max level reached.",
     SUMMARY_GAINED      = "  Gained today: %s XP (start of day: level %d)",
     SUMMARY_NEW_DAY     = "  New day at %s",

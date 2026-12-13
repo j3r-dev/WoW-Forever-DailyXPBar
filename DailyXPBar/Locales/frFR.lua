@@ -68,6 +68,7 @@ for key, text in pairs({
     OPTIONS_NOT_REGISTERED   = "non enregistré",
 
     SUMMARY_NOT_TRACKED = "XP non suivie (gain d'XP désactivé).",
+    LEVEL_REACHED       = "niveau %d atteint en %s de jeu.",
     INACTIVE            = "inactif sur ce personnage : niveau maximum atteint.",
     SUMMARY_GAINED      = "  Gagné aujourd'hui : %s XP (début de journée : niveau %d)",
     SUMMARY_NEW_DAY     = "  Nouvelle journée à %s",

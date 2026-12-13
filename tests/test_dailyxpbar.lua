@@ -983,5 +983,116 @@ FR.slash("diag")
 contains(lastDiag(FR), "Repos (talent Bien reposé, C_Traits) : |cff33ff33OK|r (rang 3 : 5,6 % du niveau par 8 h, maximum 168,0 %)",
     "frFR: diag, perk")
 
+-- 25. Play time of each level: message when a level is reached --------------------------------
+local REACHED = " of play time."
+local function levelUp(world, level, xp)
+    world.state.level, world.state.xp = level, xp or 0
+    world.fire("PLAYER_LEVEL_UP", level)
+    xpEvent(world)
+end
+
+-- The first level-up seen starts the timing: the level before it was only timed in part.
+local V = M.newWorld()
+V.login()
+goTo(V, T0 + 600)
+levelUp(V, 24, 500)
+eq(countPrinted(V, REACHED), 0, "level time: nothing for a level timed in part")
+eq(V.db().levelStart.level, 24, "level time: level started")
+eq(V.db().levelStart.at, 600, "level time: start on the play clock, to the second")
+-- AFK time is left out: 30 minutes of play, 1 hour away, 30 minutes of play.
+goTo(V, T0 + 600 + 1800)
+V.setAFK(true)
+goTo(V, T0 + 600 + 1800 + 3600)
+V.setAFK(false)
+V.state.xp = 9000 -- XP gains in the level don't matter
+xpEvent(V)
+V.slash("reset") -- nor does today's starting point
+goTo(V, T0 + 600 + 1800 + 3600 + 1800)
+levelUp(V, 25, 100)
+contains(V.lastPrints(1), "|cff1acc4dDailyXPBar|r: level 25 reached in 1 h 00 min of play time.", "level time: message")
+eq(countPrinted(V, REACHED), 1, "level time: one message")
+xpEvent(V)
+eq(countPrinted(V, REACHED), 1, "level time: no other message at the same level")
+
+-- The new XP comes before the new level, then the level before the XP is readable.
+goTo(V, T0 + 10000)
+V.state.xp = 50
+xpEvent(V)
+eq(countPrinted(V, REACHED), 1, "level time: transient state ignored")
+V.state.level = 26
+V.secretFields.max = true
+xpEvent(V)
+V.secretFields.max = nil
+xpEvent(V)
+eq(countPrinted(V, REACHED), 2, "level time: one message, XP unreadable for a moment")
+
+-- Kept across logouts, offline time left out, including on another day.
+goTo(V, V.now + 1200)
+local savedV = V.logout()
+local V2 = M.newWorld({ savedDB = savedV, now = V.now + 2 * 86400, state = V.state })
+V2.login()
+goTo(V2, V2.now + 595)
+levelUp(V2, 27, 0)
+contains(V2.lastPrints(1), "level 27 reached in 30 min of play time.", "level time: level spread over two sessions")
+
+-- XP gained while DailyXPBar wasn't running: the level wasn't fully timed. The next one is.
+local V3 = M.newWorld({ savedDB = savedV, now = V.now + 600, state = { level = 26, xp = V.state.xp + 1, max = 25000 } })
+V3.login()
+eq(V3.db().levelStart, nil, "level time: XP gained without DailyXPBar, level not timed")
+levelUp(V3, 27)
+eq(countPrinted(V3, REACHED), 0, "level time: no message for it")
+V3.advance(2 * 60)
+levelUp(V3, 28)
+contains(V3.lastPrints(1), "level 28 reached in 2 min of play time.", "level time: next level timed")
+local V4 = M.newWorld({ savedDB = savedV, now = V.now + 600, state = { level = 27, xp = V.state.xp, max = 25000 } })
+V4.login()
+eq(V4.db().levelStart, nil, "level time: level gained without DailyXPBar, not timed")
+eq(countPrinted(V4, REACHED), 0, "level time: no message at login")
+-- XP not readable yet when entering the world: compared once it is.
+local V5 = M.newWorld({ savedDB = savedV, now = V.now + 600, state = V.state })
+V5.secretFields.xp = true
+V5.fire("ADDON_LOADED", "DailyXPBar"); V5.fire("PLAYER_LOGIN"); V5.fire("PLAYER_ENTERING_WORLD", true, false)
+V5.secretFields.xp = nil
+V5.advance(5)
+eq(type(V5.db().levelStart), "table", "level time: XP readable a moment after login, timing kept")
+-- Level unreadable for a moment during the session.
+V5.secretFields.level = true
+xpEvent(V5)
+V5.secretFields.level = nil
+levelUp(V5, 27)
+eq(countPrinted(V5, REACHED), 1, "level time: level unreadable for a moment, message kept")
+
+-- Two levels at once: the time of each is unknown.
+levelUp(V3, 30)
+eq(countPrinted(V3, REACHED), 1, "level time: no message for two levels at once")
+-- /dxp off: no message, but the timing goes on.
+V3.slash("off")
+levelUp(V3, 31)
+eq(countPrinted(V3, REACHED), 1, "level time: no message while disabled")
+V3.slash("on")
+V3.advance(5 * 60)
+levelUp(V3, 32)
+contains(V3.lastPrints(1), "level 32 reached in 5 min of play time.", "level time: timed while disabled")
+
+-- Damaged saved data: no message, no error.
+for _, damaged in ipairs({ "start", { level = 26 }, { level = 26, at = "x" }, { level = 25, at = 100 } }) do
+    local data = M.deepcopy(savedV)
+    data.levelStart = damaged
+    local VD = M.newWorld({ savedDB = data, now = V.now + 600, state = V.state })
+    VD.login()
+    levelUp(VD, 27)
+    eq(countPrinted(VD, REACHED), 0, "level time: damaged data ignored (" .. type(damaged) .. ")")
+end
+
+-- Max level: the message comes before DailyXPBar goes to sleep. French client.
+local VM = M.newWorld({ locale = "frFR", state = { level = 58, xp = 200000, max = 209800 } })
+VM.login()
+levelUp(VM, 59)
+goTo(VM, VM.now + 3 * 3600 + 25 * 60)
+VM.state.max, VM.state.atMax = 0, true
+levelUp(VM, 60)
+eq(table.concat(VM.lastPrints(2), "\n"), "|cff1acc4dDailyXPBar|r : niveau 60 atteint en 3 h 25 min de jeu.\n"
+    .. "|cff1acc4dDailyXPBar|r : inactif sur ce personnage : niveau maximum atteint.", "level time: max level")
+
 print(("%d checks passed, %d failed"):format(passed, failed))
 if failed > 0 then error("tests failed") end

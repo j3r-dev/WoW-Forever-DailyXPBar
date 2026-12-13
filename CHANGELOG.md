@@ -2,6 +2,19 @@
 
 Changes of each version of DailyXPBar, newest first. Each section is also the changelog of the version on GitHub and CurseForge.
 
+## 1.4.0
+
+### New: time per level
+
+When you reach a level, the chat tells how long it took:
+
+    DailyXPBar: level 24 reached in 1 h 52 min of play time.
+
+- **Only play time counts**: time spent AFK, offline or with XP gain disabled is left out.
+- Only levels timed from start to finish are announced, so the first message comes at the second level you reach after this update.
+
+**After updating, restart the game**: a `/reload` isn't enough for this version.
+
 ## 1.3.0
 
 ### New: time until fully rested

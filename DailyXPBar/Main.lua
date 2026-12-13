@@ -46,11 +46,17 @@ function ns.update(checkConsistency)
     if state.asleep or not ns.db then return end
     local s = ns.readState()
     if ns.isAtMaxLevel(s) then
-        sleep(lastLevel ~= nil and s.level ~= nil and s.level > lastLevel)
+        local justReached = lastLevel ~= nil and s.level ~= nil and s.level > lastLevel
+        if justReached then
+            ns.tickPlayTime(false)
+            ns.trackLevel(s)
+        end
+        sleep(justReached)
         return
     end
     lastLevel = s.level or lastLevel
     ns.tickPlayTime(ns.isPlaying(s)) -- before syncData, which records the gains
+    ns.trackLevel(s)
     ns.syncData(s, checkConsistency)
     local showOurs = not ns.isXPBlocked(s) and not state.inEditMode and not state.disabledForSession
     ns.layout(showOurs)

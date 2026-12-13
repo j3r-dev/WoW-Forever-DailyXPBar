@@ -7,9 +7,10 @@ An addon for **World of Warcraft: Forever** that replaces the default experience
 - shows your **progress through the level** as a percentage;
 - colors the **XP gained today** differently;
 - shows the available **rested XP**, and while you rest, the time until it is full;
-- gives your **XP pace** over the last 30 minutes of play, and the time left to the next level at that pace.
+- gives your **XP pace** over the last 30 minutes of play, and the time left to the next level at that pace;
+- tells you **how long each level took** when you reach the next one.
 
-Current version: **1.3.0**. Available in English and French (used automatically on a French client).
+Current version: **1.4.0**. Available in English and French (used automatically on a French client).
 
 ---
 
@@ -83,6 +84,8 @@ Labels are in gold and values in white, like Blizzard's tooltips; today's XP is 
 **The pace** is the XP gained over the **last 30 minutes of play**, as XP per hour. It counts all XP: monsters, quests, exploration. Only play time counts: time AFK, offline, or while XP is disabled is left out, so the 30 minutes can span a `/reload` or two sessions. The tooltip shows it after 5 minutes of play; before 30 minutes, it is measured over the play time so far (`Pace (last 12 min)`). With no XP over those minutes, it reads `no XP` and there is no estimate. The estimate assumes the same pace until the next level: turning in several quests at once makes the pace jump, then drop 30 minutes later.
 
 **Rested XP**: while you rest (inn or capital city), the tooltip shows the time until rested XP is full, then `Fully rested.` once it is. You gain **5% of the level per 8 hours** of rest, up to **150% of the level**. The **Well Rested** perk of the Legacy tree increases both by 4% per rank: 5.6% per 8 hours, up to 168%, at rank 3. DailyXPBar reads the rank in game, and `/dxp diag` shows it. Durations of a day or more read in days and hours (`8 d 8 h`).
+
+**Time per level**: when you reach a level, the chat tells how long you played since the previous one, for example `level 24 reached in 1 h 52 min of play time.` Like for the pace, time AFK, offline, or while XP is disabled is left out. Only levels timed from start to finish are announced: after installing DailyXPBar, the first message comes at the second level you reach.
 
 ---
 
@@ -178,6 +181,13 @@ At the max level, DailyXPBar goes to sleep until the end of the session: it unre
 - **XP found at login**: the first update of a session finds the XP gained while DailyXPBar wasn't running, after a game crash (the saved variables weren't written) or with the addon disabled. It counts in today's total but not in the pace, since the clock didn't run during that time.
 - The pace doesn't depend on the day: the daily reset and `/dxp reset` leave it alone.
 
+### Time per level
+
+- **Start of the level**: when a level is reached, its number and the time of the play clock (`playTime`, see [XP pace](#xp-pace)) are saved (`levelStart`). At the next level, the difference gives the time played.
+- **Not announced**: a level whose start wasn't seen, two levels gained at once (the time of each is unknown), and any level while DailyXPBar is disabled (`/dxp off`; the timing goes on).
+- **XP or level gained without DailyXPBar** (game crash, addon disabled): the first update of a session that finds an XP or level different from the last known ones drops `levelStart`, since part of the level wasn't timed.
+- **Max level**: the message comes just before DailyXPBar goes to sleep.
+
 ### Rested XP
 
 - **Time until full** (resting only, `IsResting()`) = (maximum × `max` − `rested`) / `max` / speed. Within 1 XP of the maximum, rested XP is full (rounding); more than 1 XP above it, the maximum isn't the expected one and there is no estimate.
@@ -215,6 +225,9 @@ DailyXPBarDB = {
   recentGains = {            -- gains of the last 30 minutes of play: clock time, XP
     { at = 50710, xp = 350 },
     { at = 52105, xp = 4250 },
+  },
+  levelStart = {             -- level timed from its start: level, play clock when it was reached
+    level = 24, at = 48210,
   },
 }
 ```
@@ -270,6 +283,7 @@ WoW-Forever-DailyXPBar/
 │   ├── Core.lua              ← shared state, careful API reads, number formatting
 │   ├── Data.lua              ← the day and its saved data
 │   ├── Pace.lua              ← XP pace over the last 30 minutes of play
+│   ├── LevelTime.lua         ← play time of each level, in the chat
 │   ├── Rest.lua              ← rested XP: time until full
 │   ├── Bar.lua               ← the bar: fills, ticks, colors, text, tooltip
 │   ├── BlizzardBars.lua      ← placement over Blizzard's bars, Edit Mode
@@ -286,7 +300,7 @@ The files share the addon table (`local ADDON_NAME, ns = ...`) and only create t
 
 **Translations**: every displayed string is in `Locales/enUS.lua`. A translation is a file that only applies on its client language (`GetLocale()`) and replaces the strings it defines; missing strings stay in English. Add the file to `DailyXPBar.toc` after `enUS.lua`.
 
-**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), Edit Mode, tracked reputation, missing Blizzard bar, settings panel, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
+**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
 
 ```bash
 pip install lupa
