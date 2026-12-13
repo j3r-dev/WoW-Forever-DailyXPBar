@@ -332,22 +332,30 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 
 - [ ] With more rested XP than XP left in the level, the blue zone stops at the end of the bar.
 - [ ] Midnight doesn't reset the green zone.
-- [ ] After the reset (05:00), while online or at the first login, the green zone starts again from zero.
+- [ ] Online during the reset (05:00): the green zone starts again from zero, without a logout. At the first login after the reset, it does.
 - [ ] Max level: `/dump UnitXP("player"), UnitXPMax("player"), IsPlayerAtEffectiveMaxLevel(), GetMaxLevelForPlayerExpansion()` on a max-level character gives `true` for the third value, or the character's level for the fourth one.
 - [ ] Max level reached: the bar goes away, Blizzard's bars come back, and the chat says DailyXPBar is inactive.
-- [x] Pace: in the first 30 minutes of play, `/afk` for a few minutes, then back: the minutes in brackets (`last … min`) haven't moved meanwhile.
-- [x] Pace: after a `/reload`, the tooltip shows the same pace.
-- [x] Rested XP: in a rest area, the tooltip shows `Fully rested in`.
-- [x] Rested XP: 5.6% of the level per 8 h with rank 3 of the Well Rested perk.
-- [x] Rested XP: `/dxp diag` shows the rank of the Well Rested perk.
 - [ ] Rested XP: it stops at 150% of the level, or 168% with rank 3 of the perk, and the tooltip then says `Fully rested.`
 
 ---
 
 ## Ideas
 
-- Configurable size, position and transparency; text color; ticks that can be turned off or made stronger.
-- XP history per day.
+**Planned**, in one version, under a new **Bar** heading of the settings, above **Colors**:
+
+- **Text format** of the bar: percentage (as now), raw XP (`12,345 / 25,000`) or XP left.
+- **Font size** of the text, and text shown only on hover, for a cleaner bar.
+- **Configurable ticks**: every 5, 10 or 25%, or none.
+
+**Other ideas**:
+
+- **XP of completed quests on the bar**: a fourth zone (yellow, for instance) showing the XP of the quests completed but not turned in yet: "if I turn everything in, I reach 78%". To check first: whether Forever gives the reward XP of the quests in the log.
+- **History of the last 7 days**: XP gained, levels and play time of each day, with a command or in the tooltip ("Yesterday: +1.2 levels in 2 h 10 min").
+- **Size, position and transparency** of the bar, and **text color**.
+- **Reputation at the max level**: follow the reputation gained today instead of going to sleep. A big change: Blizzard's reputation bar has to be integrated.
+- **LibDataBroker feed**: the pace or today's XP in Titan Panel, ChocolateBar and similar addons.
+- **More languages** (German, Spanish...), to be reviewed by native players.
+- **Upload to CurseForge from the CI** when a version is tagged, with its changelog. Needs a CurseForge API token, saved as a GitHub secret.
 
 ---
 
