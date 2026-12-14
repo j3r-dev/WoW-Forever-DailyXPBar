@@ -29,14 +29,12 @@ jobs:
         with:
           args: --formatter plain .
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-
+      # Lua 5.1, the version of WoW.
       - name: Run the tests
         run: |
-          pip install lupa
-          python tests/run.py
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          lua5.1 tests/test_dailyxpbar.lua
 
       # Every version has its section in CHANGELOG.md, written with the change.
       - name: Check the changelog

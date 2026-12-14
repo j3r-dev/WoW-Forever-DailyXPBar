@@ -25,8 +25,5 @@ files["DailyXPBar/"] = {
 -- Displayed strings: long lines.
 files["DailyXPBar/Locales/"] = { max_line_length = false }
 
--- Tests: run by tests/run.py, which sets the two paths; long expected strings.
-files["tests/"] = {
-    read_globals = { "TEST_DIR", "ADDON_DIR" },
-    max_line_length = false,
-}
+-- Tests: long expected strings.
+files["tests/"] = { max_line_length = false }

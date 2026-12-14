@@ -291,7 +291,6 @@ WoW-Forever-DailyXPBar/
 │   ├── Diagnostics.lua       ← /dxp diag
 │   └── Main.lua              ← update loop, max level, /dxp commands, events
 └── tests/                    ← tests outside the game (simulated WoW API)
-    ├── run.py
     ├── wowmock.lua
     └── test_dailyxpbar.lua
 ```
@@ -302,9 +301,10 @@ The files share the addon table (`local ADDON_NAME, ns = ...`) and only create t
 
 **Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
 
+Install Lua 5.1 with `sudo apt install lua5.1`, then run them from the repository root:
+
 ```bash
-pip install lupa
-python tests/run.py
+lua5.1 tests/test_dailyxpbar.lua
 ```
 
 **Static analysis**: [Luacheck](https://github.com/lunarmodules/luacheck) checks the Lua code: undefined or accidental global variables, unused variables, shadowing, line length. Its configuration, `.luacheckrc`, lists the game functions the addon uses: add a new one there when the addon starts using it. Install it with `sudo apt install lua-check` (or `luarocks install luacheck`), then run it from the repository root:

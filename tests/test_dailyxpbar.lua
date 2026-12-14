@@ -1,3 +1,9 @@
+-- DailyXPBar tests, outside the game, with a simulated WoW API.
+-- Usage, from any folder: lua5.1 tests/test_dailyxpbar.lua [path/to/DailyXPBar]
+assert(_VERSION == "Lua 5.1", "the tests need Lua 5.1, the version of WoW")
+local TEST_DIR = arg[0]:match("^(.*)[/\\]") or "."
+local ADDON_DIR = arg[1] or TEST_DIR .. "/../DailyXPBar"
+
 local M = dofile(TEST_DIR .. "/wowmock.lua")
 M.ADDON_DIR = ADDON_DIR
 
