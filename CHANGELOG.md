@@ -2,6 +2,26 @@
 
 Changes of each version of DailyXPBar, newest first. Each section is also the changelog of the version on GitHub and CurseForge.
 
+## 1.5.0
+
+### New: settings of the bar
+
+A new **Bar** section in the settings (right-click on the bar, or `/dxp config`):
+
+- **Text of the bar**: check what it shows: the percentage (as before), the XP (`11,825 / 25,000`), the XP left (`13,175 XP left`), or all of them. Today's XP and rested XP read as percentages when the percentage is checked, in XP otherwise.
+- **Text only on hover**: the bar stays clean until the mouse is over it.
+- **Text size**: from 8 to 16.
+- **Ticks**: every 5%, 10% (as before) or 25%, or none.
+
+Under **Colors**, the new **Background opacity** sets how dark the part of the bar still to earn is, from 0% (no background) to 100%. It was 50%, and still is by default.
+
+Changes apply at once and are shared by all the characters of the account. The **Defaults** button restores them along with the colors.
+
+### New look
+
+- A light relief and a thin dark border frame the bar.
+- A glowing spark marks the end of your current XP.
+
 ## 1.4.0
 
 ### New: time per level

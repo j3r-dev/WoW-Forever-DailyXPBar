@@ -1,5 +1,5 @@
--- Settings panel (Options > AddOns > DailyXPBar): when the next day starts, then
--- one color picker per zone.
+-- Settings panel (Options > AddOns > DailyXPBar): when the next day starts, the
+-- settings of the bar, then one color picker per zone.
 local _, ns = ...
 local L = ns.L
 
@@ -22,6 +22,37 @@ local function addHeader(layout, name, tooltip, nameFunc)
     end)
 end
 
+-- Value of a slider as a percentage: "50%".
+local function formatPercent(value)
+    return L.PERCENT:format(("%d"):format(math.floor(value + 0.5)))
+end
+
+-- One control per setting of the bar: a list, a slider or a checkbox. A control the
+-- game can't create is left out; the others and the colors remain.
+local function addBarControl(S, category, entry)
+    local varType = type(entry.default)
+    pcall(function()
+        local setting = S.RegisterAddOnSetting(category, entry.variable, entry.key, ns.settings,
+            (S.VarType and S.VarType[varType == "boolean" and "Boolean" or "Number"]) or varType,
+            entry.name, entry.default)
+        setting:SetValueChangedCallback(ns.refreshBar)
+        if entry.values then
+            S.CreateDropdown(category, setting, function()
+                local container = S.CreateControlTextContainer()
+                for _, value in ipairs(entry.values) do container:Add(value, entry.labels[value]) end
+                return container:GetData()
+            end, entry.tooltip)
+        elseif entry.min then
+            local options = S.CreateSliderOptions(entry.min, entry.max, entry.step or 1)
+            pcall(options.SetLabelFormatter, options, MinimalSliderWithSteppersMixin.Label.Right,
+                entry.percent and formatPercent or nil)
+            S.CreateSlider(category, setting, options, entry.tooltip)
+        else
+            S.CreateCheckbox(category, setting, entry.tooltip)
+        end
+    end)
+end
+
 local function registerOptions()
     local S = Settings
     if type(S) ~= "table" or type(S.RegisterVerticalLayoutCategory) ~= "function"
@@ -33,6 +64,10 @@ local function registerOptions()
     local stringType = (S.VarType and S.VarType.String) or "string"
     local category, layout = S.RegisterVerticalLayoutCategory("DailyXPBar")
     addHeader(layout, newDayText(), L.OPTIONS_NEW_DAY_TOOLTIP, newDayText)
+    addHeader(layout, L.OPTIONS_BAR)
+    for _, entry in ipairs(ns.BAR_SETTINGS) do
+        if not entry.underColors then addBarControl(S, category, entry) end
+    end
     addHeader(layout, L.OPTIONS_COLORS)
     for _, entry in ipairs(ns.COLOR_SETTINGS) do
         local setting = S.RegisterAddOnSetting(category, entry.variable, entry.key, ns.settings,
@@ -41,6 +76,9 @@ local function registerOptions()
         -- being dragged: the bar changes live.
         setting:SetValueChangedCallback(ns.applyColors)
         S.CreateColorSwatch(category, setting, entry.tooltip)
+    end
+    for _, entry in ipairs(ns.BAR_SETTINGS) do
+        if entry.underColors then addBarControl(S, category, entry) end
     end
     S.RegisterAddOnCategory(category)
     optionsCategory = category
@@ -51,7 +89,11 @@ function ns.setupOptions()
     for _, entry in ipairs(ns.COLOR_SETTINGS) do
         if not ns.parseHexColor(ns.settings[entry.key]) then ns.settings[entry.key] = entry.default end
     end
+    for _, entry in ipairs(ns.BAR_SETTINGS) do
+        if not ns.isValidBarSetting(entry, ns.settings[entry.key]) then ns.settings[entry.key] = entry.default end
+    end
     ns.applyColors()
+    ns.applyBarStyle()
     local ok, err = pcall(registerOptions)
     if not ok then
         optionsCategory, optionsError = nil, L.OPTIONS_REGISTER_FAILED:format(tostring(err))

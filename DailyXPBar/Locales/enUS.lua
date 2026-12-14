@@ -25,10 +25,13 @@ ns.L = {
     DURATION_HOURS = "%d h %02d min",
     DURATION_MIN   = "%d min",
 
-    -- Text on the bar: "Lvl 23 — 49.3% (+12.0% today) · rested 25.0%"
+    -- Text on the bar: "Lvl 23 — 49.3% · 12,325 / 25,000 (+12.0% today) · rested 25.0%"
     BAR_LEVEL        = "Lvl %s — %s",
+    BAR_LEVEL_ONLY   = "Lvl %s",
+    BAR_SEPARATOR    = " · ",
+    BAR_REMAINING    = "%s XP left",
     BAR_LEVELS_TODAY = " (+%d lvl today)",
-    BAR_PCT_TODAY    = " (+%s today)",
+    BAR_TODAY        = " (+%s today)",
     BAR_RESTED       = " · rested %s",
 
     -- Tooltip: a label on the left, its value on the right ("Gained today   14,210 XP")
@@ -57,6 +60,21 @@ ns.L = {
     -- Settings (Options > AddOns > DailyXPBar)
     OPTIONS_NEW_DAY          = "New day at %s",
     OPTIONS_NEW_DAY_TOOLTIP  = "Today's XP is counted from the daily server reset, at the time given by the game, or from midnight if the game doesn't give it.",
+    OPTIONS_BAR                   = "Bar",
+    OPTIONS_TEXT_PERCENT          = "Text: percentage",
+    OPTIONS_TEXT_PERCENT_TOOLTIP  = "Progress through the level as a percentage: 47.3%. Today's XP and rested XP then read as percentages too; otherwise, in XP.",
+    OPTIONS_TEXT_XP               = "Text: XP",
+    OPTIONS_TEXT_XP_TOOLTIP       = "XP in the level: 11,825 / 25,000.",
+    OPTIONS_TEXT_REMAINING        = "Text: XP left",
+    OPTIONS_TEXT_REMAINING_TOOLTIP = "XP left to the next level: 13,175 XP left.",
+    OPTIONS_TEXT_ON_HOVER         = "Text only on hover",
+    OPTIONS_TEXT_ON_HOVER_TOOLTIP = "Hides the text of the bar until the mouse is over it.",
+    OPTIONS_FONT_SIZE             = "Text size",
+    OPTIONS_FONT_SIZE_TOOLTIP     = "Size of the text of the bar.",
+    OPTIONS_TICKS                 = "Ticks",
+    OPTIONS_TICKS_TOOLTIP         = "Thin lines across the bar to estimate the progress at a glance.",
+    TICKS_NONE                    = "None",
+    TICKS_EVERY                   = "Every %d%%",
     OPTIONS_COLORS           = "Colors",
     COLOR_BEFORE             = "XP before today",
     COLOR_BEFORE_TOOLTIP     = "XP already earned in the level when the day started.",
@@ -65,7 +83,9 @@ ns.L = {
     COLOR_RESTED             = "Rested XP",
     COLOR_RESTED_TOOLTIP     = "Available rested XP, shown after the current XP (translucent).",
     COLOR_BACKGROUND         = "Background (still to earn)",
-    COLOR_BACKGROUND_TOOLTIP = "Part of the bar still to fill (semi-transparent).",
+    COLOR_BACKGROUND_TOOLTIP = "Part of the bar still to fill. Its opacity is set just below.",
+    OPTIONS_BACKGROUND_OPACITY         = "Background opacity",
+    OPTIONS_BACKGROUND_OPACITY_TOOLTIP = "Opacity of the background of the bar, where XP is still to earn. 0%: no background.",
     OPTIONS_UNAVAILABLE      = "settings menu unavailable: type /dxp diag for details.",
     OPTIONS_BLOCKED          = "can't open the settings menu right now (in combat?).",
     OPTIONS_NO_API           = "Settings API missing",

@@ -8,9 +8,10 @@ An addon for **World of Warcraft: Forever** that replaces the default experience
 - colors the **XP gained today** differently;
 - shows the available **rested XP**, and while you rest, the time until it is full;
 - gives your **XP pace** over the last 30 minutes of play, and the time left to the next level at that pace;
-- tells you **how long each level took** when you reach the next one.
+- tells you **how long each level took** when you reach the next one;
+- can be **adjusted**: what the text shows and its size, text only on hover, ticks.
 
-Current version: **1.4.0**. Available in English and French (used automatically on a French client).
+Current version: **1.5.0**. Available in English and French (used automatically on a French client).
 
 ---
 
@@ -42,20 +43,35 @@ The bar represents the current level, from 0% on the left to 100% on the right:
                            (green)
 ```
 
-- **Ticks**: a thin translucent line every 10% helps to estimate progress at a glance. The lines go under the text.
+- **Look**: a light relief (lighter at the top, darker at the bottom) and a thin dark border frame the bar. A glowing spark marks the end of the current XP.
+- **Ticks**: a thin translucent line every 10% helps to estimate progress at a glance. The lines go under the text. They can be set to every 5% or 25%, or turned off.
 - **Rested**: the blue zone starts at the current XP and covers the available rested XP, without going past the end of the bar.
 - **Level up during the day**: the bar starts again from zero, and the whole filled part is green.
 - **XP disabled**: DailyXPBar hides itself and Blizzard's bar comes back, until XP is enabled again.
 - **Max level**: DailyXPBar becomes inactive on the character. Blizzard's bars come back and the chat says so when the level is reached. A character logging in at the max level isn't affected at all: DailyXPBar doesn't need to be disabled for it.
 
-**Text on the bar** (percentages truncated to one decimal):
+**Text on the bar**: the level, then the parts checked in the settings, then today's XP and rested XP. Percentages are truncated to one decimal.
 
-| Situation | Text |
+| Part | Example | Default |
+|---|---|---|
+| Percentage | `47.3%` | shown |
+| XP | `11,825 / 25,000` | hidden |
+| XP left | `13,175 XP left` | hidden |
+
+| Situation | Text (by default) |
 |---|---|
 | No XP gained yet today | `Lvl 23 — 35.2%` |
 | XP gained today | `Lvl 23 — 47.3% (+12.1% today)` |
 | Level(s) gained today | `Lvl 24 — 23.4% (+1 lvl today)` |
 | With rested XP | `… · rested 25.0%` (can go over 100%) |
+
+Today's XP and rested XP read as percentages when the percentage is checked, in XP otherwise:
+
+| Parts checked | Text |
+|---|---|
+| All three | `Lvl 23 — 47.3% · 11,825 / 25,000 · 13,175 XP left (+12.1% today) · rested 25.0%` |
+| XP only | `Lvl 23 — 11,825 / 25,000 (+3,025 today) · rested 6,250` |
+| None | `Lvl 23 (+3,025 today) · rested 6,250` |
 
 **Tooltip on hover**: a label on the left and its value on the right, in blocks: the level, today, the pace, rested XP (with the time until full while resting). The level line comes first, in the larger font WoW gives the first line of a tooltip.
 
@@ -94,7 +110,7 @@ Labels are in gold and values in white, like Blizzard's tooltips; today's XP is 
 | Command | Effect |
 |---|---|
 | `/dxp` | Summary of the day in the chat |
-| `/dxp config` | Opens the settings (colors) |
+| `/dxp config` | Opens the settings |
 | `/dxp reset` | Resets today's XP to zero from now on |
 | `/dxp diag` | Compatibility and troubleshooting check (see below) |
 | `/dxp off` | Disables DailyXPBar until `/dxp on` or the next `/reload`, to see Blizzard's original bars |
@@ -106,19 +122,33 @@ At the max level, DailyXPBar is inactive: only `/dxp config` and `/dxp diag` wor
 
 ## Settings
 
-**Right-click on the bar**, `/dxp config`, or **Options > AddOns > DailyXPBar**. At the top, the settings show when the next day starts, for example `New day at 05:00 (in 9 h 12 min)`; hovering it explains how the day is counted. Below, under **Colors**, they let you choose the color of each zone of the bar:
+**Right-click on the bar**, `/dxp config`, or **Options > AddOns > DailyXPBar**. At the top, the settings show when the next day starts, for example `New day at 05:00 (in 9 h 12 min)`; hovering it explains how the day is counted.
 
-| Setting | Default color | Transparency (fixed) |
+Under **Bar**:
+
+| Setting | What it does | Default |
+|---|---|---|
+| Text: percentage | shows the progress through the level as a percentage (`47.3%`) | checked |
+| Text: XP | shows the XP in the level (`11,825 / 25,000`) | unchecked |
+| Text: XP left | shows the XP left to the next level (`13,175 XP left`) | unchecked |
+| Text only on hover | hides the text until the mouse is over the bar | unchecked |
+| Text size | from 8 to 16 | 10 |
+| Ticks | none, every 25%, every 10% or every 5% | every 10% |
+
+Under **Colors**, you choose the color of each zone of the bar:
+
+| Setting | Default color | Transparency |
 |---|---|---|
 | XP before today | purple | opaque |
 | XP gained today | green | opaque |
 | Rested XP | blue | translucent (45%) |
-| Background (still to earn) | black | semi-transparent (50%) |
+| Background (still to earn) | black | 50% opaque, set by **Background opacity** |
 
 - Clicking a color opens the game's color picker, and the bar changes live. "Cancel" goes back to the previous color.
-- The **Defaults** button of the settings restores the original colors.
-- The transparency of each zone is fixed, because the color picker of the game's settings doesn't offer one.
-- Colors are shared by all the characters of the account.
+- The color picker of the game's settings doesn't offer transparency, so it is fixed for each zone, except the background.
+- **Background opacity**, just below the colors, goes from 0% (no background) to 100% (opaque), by 5%.
+
+Every change applies at once. The **Defaults** button of the settings restores the original settings and colors. Settings and colors are shared by all the characters of the account.
 
 ---
 
@@ -129,7 +159,7 @@ At the max level, DailyXPBar is inactive: only `/dxp config` and `/dxp diag` wor
 - **XP, rested, level**: the values are readable, that is, not hidden by Midnight's "secret values" restrictions, which also apply in Forever.
 - **Max level, XP disabled and AFK**: the matching functions exist. Without the AFK one, the time AFK counts as play time in the pace.
 - **Rest**: the rank of the Well Rested perk is readable; the line also gives the speed and the maximum of rested XP used for the time until fully rested. Otherwise, the values without the perk are used. An account without a Legacy tree yet counts as rank 0.
-- **Settings menu**: it is registered in the game's settings. Otherwise, the default colors are used.
+- **Settings menu**: it is registered in the game's settings. Otherwise, the default settings and colors are used.
 - **Day start**: the time of the next daily reset is known (`C_DateAndTime.GetSecondsUntilDailyReset`). Otherwise, midnight is used.
 - **Blizzard bar**: Blizzard's bar is found, and the check tells which container shows XP.
 
@@ -197,18 +227,25 @@ At the max level, DailyXPBar goes to sleep until the end of the session: it unre
 
 ### Saved data
 
-Account-wide settings (`## SavedVariables: DailyXPBarSettings`), colors in the `AARRGGBB` format of the game's settings. Only `RRGGBB` is used; an invalid value goes back to the default color.
+Account-wide settings (`## SavedVariables: DailyXPBarSettings`), colors in the `AARRGGBB` format of the game's settings. Only `RRGGBB` is used; an invalid color goes back to the default color, and so does any other invalid setting.
 
 ```lua
 DailyXPBarSettings = {
-  colorBefore     = "ff94008c", -- XP before today (purple)
-  colorToday      = "ff1acc4d", -- XP gained today (green)
-  colorRested     = "ff0063e0", -- rested XP (blue)
-  colorBackground = "ff000000", -- background (black)
+  textPercent       = true,       -- text: percentage
+  textXP            = false,      -- text: XP in the level
+  textRemaining     = false,      -- text: XP left
+  textOnHover       = false,      -- text only on hover
+  fontSize          = 10,         -- text size, 8 to 16
+  tickStep          = 10,         -- a tick every 5, 10 or 25%; 0: no ticks
+  backgroundOpacity = 50,         -- opacity of the background, 0 to 100%
+  colorBefore       = "ff94008c", -- XP before today (purple)
+  colorToday        = "ff1acc4d", -- XP gained today (green)
+  colorRested       = "ff0063e0", -- rested XP (blue)
+  colorBackground   = "ff000000", -- background (black)
 }
 ```
 
-The settings use the game's native `Settings` API: `RegisterVerticalLayoutCategory`, `RegisterAddOnSetting` and `CreateColorSwatch`, with section headers (`CreateSettingsListSectionHeaderInitializer`). The text of the next day's header is computed again each time the panel shows it (`customNameUpdateFunc`). Without section headers, the panel only has the colors.
+The settings use the game's native `Settings` API: `RegisterVerticalLayoutCategory`, `RegisterAddOnSetting`, `CreateDropdown`, `CreateCheckbox`, `CreateSlider` and `CreateColorSwatch`, with section headers (`CreateSettingsListSectionHeaderInitializer`). The text of the next day's header is computed again each time the panel shows it (`customNameUpdateFunc`). Without section headers, the panel has no headers; a control the game can't create is left out, and the others remain.
 
 Character data (`## SavedVariablesPerCharacter: DailyXPBarDB`):
 
@@ -248,7 +285,11 @@ Notation: `xp = UnitXP("player")`, `max = UnitXPMax("player")`, `lvl = UnitLevel
 | `lvl == startLevel` | `startXP / max` | `(xp - startXP) / max` | `min(rested, max - xp) / max` |
 | `lvl > startLevel` | `0` | `xp / max` | `min(rested, max - xp) / max` |
 
-- **Ticks**: 9 white textures at 25% opacity, placed at `width × i / 10` on the text frame (above the fills, `ARTWORK` layer under the text in `OVERLAY`). Their thickness is rounded to a whole number of screen pixels (`PixelUtil.GetNearestPixelSize`, at least 1). They are moved when the bar changes size (`OnSizeChanged`) and checked on every redraw.
+- **Ticks**: white textures at 25% opacity, `100 / step − 1` of them (9 for 10%), placed at `width × i × step / 100` on the text frame (above the fills, `ARTWORK` layer under the text in `OVERLAY`). They are created as needed, and the extra ones are hidden. Their thickness is rounded to a whole number of screen pixels (`PixelUtil.GetNearestPixelSize`, at least 1). They are moved when the bar changes size (`OnSizeChanged`) or the step changes, and checked on every redraw.
+- **Look**: a frame between the fills and the text holds the relief, the border and the spark.
+  - **Relief**: two vertical gradients (`SetGradient`), each covering half of the bar: white from 0 to 15% opacity towards the top, black from 30 to 0% opacity towards the bottom. Without `CreateColor`, or if `SetGradient` fails, there is no relief.
+  - **Border**: four black lines at 80% opacity along the inside edges, as thick as the ticks.
+  - **Spark**: the cast bar's spark (`Interface\CastingBar\UI-CastingBar-Spark`, `ADD` blending), 12 wide and twice as tall as the bar, centered on the end of the current XP. It is hidden at 0% and at 100%.
 
 ### Events
 
@@ -285,7 +326,7 @@ WoW-Forever-DailyXPBar/
 │   ├── Pace.lua              ← XP pace over the last 30 minutes of play
 │   ├── LevelTime.lua         ← play time of each level, in the chat
 │   ├── Rest.lua              ← rested XP: time until full
-│   ├── Bar.lua               ← the bar: fills, ticks, colors, text, tooltip
+│   ├── Bar.lua               ← the bar: fills, look, ticks, settings, text, tooltip
 │   ├── BlizzardBars.lua      ← placement over Blizzard's bars, Edit Mode
 │   ├── Options.lua           ← settings panel
 │   ├── Diagnostics.lua       ← /dxp diag
@@ -299,7 +340,7 @@ The files share the addon table (`local ADDON_NAME, ns = ...`) and only create t
 
 **Translations**: every displayed string is in `Locales/enUS.lua`. A translation is a file that only applies on its client language (`GetLocale()`) and replaces the strings it defines; missing strings stay in English. Add the file to `DailyXPBar.toc` after `enUS.lua`.
 
-**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, ticks, French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
+**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, settings of the bar (parts of the text, text on hover, text size, ticks, background opacity, invalid values), look of the bar (relief, border, spark), French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
 
 Install Lua 5.1 with `sudo apt install lua5.1`, then run them from the repository root:
 
@@ -330,24 +371,14 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 
 ### Still to verify in game
 
-- [ ] With more rested XP than XP left in the level, the blue zone stops at the end of the bar.
 - [ ] Midnight doesn't reset the green zone.
 - [ ] Online during the reset (05:00): the green zone starts again from zero, without a logout. At the first login after the reset, it does.
 - [ ] Max level: `/dump UnitXP("player"), UnitXPMax("player"), IsPlayerAtEffectiveMaxLevel(), GetMaxLevelForPlayerExpansion()` on a max-level character gives `true` for the third value, or the character's level for the fourth one.
 - [ ] Max level reached: the bar goes away, Blizzard's bars come back, and the chat says DailyXPBar is inactive.
-- [ ] Rested XP: it stops at 150% of the level, or 168% with rank 3 of the perk, and the tooltip then says `Fully rested.`
 
 ---
 
 ## Ideas
-
-**Planned**, in one version, under a new **Bar** heading of the settings, above **Colors**:
-
-- **Text format** of the bar: percentage (as now), raw XP (`12,345 / 25,000`) or XP left.
-- **Font size** of the text, and text shown only on hover, for a cleaner bar.
-- **Configurable ticks**: every 5, 10 or 25%, or none.
-
-**Other ideas**:
 
 - **XP of completed quests on the bar**: a fourth zone (yellow, for instance) showing the XP of the quests completed but not turned in yet: "if I turn everything in, I reach 78%". To check first: whether Forever gives the reward XP of the quests in the log.
 - **History of the last 7 days**: XP gained, levels and play time of each day, with a command or in the tooltip ("Yesterday: +1.2 levels in 2 h 10 min").

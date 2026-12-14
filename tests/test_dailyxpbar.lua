@@ -577,8 +577,10 @@ contains(W15.lastPrints(1), "can't open the settings menu right now", "right-cli
 
 -- The panel starts with the time of the next day, computed each time it shows,
 -- then the colors under their header.
-eq(table.concat(W15.panelRows(), " | "), "# New day at 05:00 (in 13 h 59 min) | # Colors | "
-    .. "XP before today | XP gained today | Rested XP | Background (still to earn)", "settings panel: rows")
+eq(table.concat(W15.panelRows(), " | "), "# New day at 05:00 (in 13 h 59 min) | "
+    .. "# Bar | Text: percentage | Text: XP | Text: XP left | Text only on hover | Text size | Ticks | # Colors | "
+    .. "XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
+    "settings panel: rows")
 eq(W15.panelHeaderTooltip(1), "Today's XP is counted from the daily server reset, at the time given by the game, "
     .. "or from midnight if the game doesn't give it.", "settings panel: next day explained")
 W15.advance(3600)
@@ -587,12 +589,14 @@ eq(W15.panelRows()[1], "# New day at 05:00 (in 12 h 59 min)", "settings panel: n
 -- Without the game's section headers, or if they fail: the colors alone.
 local W15b = M.newWorld({ noSectionHeaders = true })
 W15b.login()
-eq(table.concat(W15b.panelRows(), " | "), "XP before today | XP gained today | Rested XP | Background (still to earn)",
-    "settings panel without headers: colors only")
+eq(table.concat(W15b.panelRows(), " | "), "Text: percentage | Text: XP | Text: XP left | Text only on hover | "
+    .. "Text size | Ticks | "
+    .. "XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
+    "settings panel without headers: the settings alone")
 local W15c = M.newWorld()
 W15c.env.CreateSettingsListSectionHeaderInitializer = function() error("broken") end
 W15c.login()
-eq(#W15c.panelRows(), 4, "settings panel, headers failing: colors still there")
+eq(#W15c.panelRows(), 11, "settings panel, headers failing: settings still there")
 W15c.slash("diag")
 contains(lastDiag(W15c), "Settings menu (Settings): |cff33ff33OK|r", "settings panel, headers failing: diag OK")
 
@@ -609,6 +613,8 @@ contains(lastDiag(W18), "Settings menu (Settings): |cffff3333PROBLEM|r (Settings
 -- 19. Ticks every 10%: discreet, below the text, following the width ------------------------
 local W19 = M.newWorld()
 W19.login()
+eq(#W19.ticks(), 0, "ticks: none before the bar has a size")
+W19.resize(1000)
 local ticks = W19.ticks()
 eq(#ticks, 9, "ticks: 9 lines for 10 segments")
 check(W19.bar().children[4].level > W19.bar().children[3].level, "ticks: above the fills")
@@ -660,8 +666,11 @@ contains(F.lastPrints(4), "|cff1acc4dDailyXPBar|r : Niv 24 — 4,0 % (+1 niv auj
 contains(F.lastPrints(4), "Gagné aujourd'hui : 16 675 XP (début de journée : niveau 23)", "frFR: /dxp gained")
 contains(F.lastPrints(4), "Nouvelle journée à 05:00 (dans 13 h 59 min)", "frFR: /dxp next reset")
 contains(F.lastPrints(4), "Commandes : /dxp config, /dxp reset, /dxp diag, /dxp off, /dxp on", "frFR: /dxp help")
-eq(table.concat(F.panelRows(), " | "), "# Nouvelle journée à 05:00 (dans 13 h 59 min) | # Couleurs | "
-    .. "XP avant aujourd'hui | XP gagnée aujourd'hui | XP de repos | Fond (reste à gagner)", "frFR: settings panel")
+eq(table.concat(F.panelRows(), " | "), "# Nouvelle journée à 05:00 (dans 13 h 59 min) | # Barre | "
+    .. "Texte : pourcentage | Texte : XP | Texte : XP restante | Texte seulement au survol | Taille du texte | "
+    .. "Graduations | # Couleurs | "
+    .. "XP avant aujourd'hui | XP gagnée aujourd'hui | XP de repos | Fond (reste à gagner) | Opacité du fond",
+    "frFR: settings panel")
 eq(F.panelHeaderTooltip(1), "L'XP du jour est comptée depuis le reset quotidien du serveur, à l'heure donnée par le jeu, "
     .. "ou depuis minuit si le jeu ne la donne pas.", "frFR: settings next day tooltip")
 F.slash("diag")
@@ -1099,6 +1108,233 @@ VM.state.max, VM.state.atMax = 0, true
 levelUp(VM, 60)
 eq(table.concat(VM.lastPrints(2), "\n"), "|cff1acc4dDailyXPBar|r : niveau 60 atteint en 3 h 25 min de jeu.\n"
     .. "|cff1acc4dDailyXPBar|r : inactif sur ce personnage : niveau maximum atteint.", "level time: max level")
+
+-- 26. Settings of the bar: parts of the text, text on hover, text size, ticks ------------------
+local B = M.newWorld({ state = { rested = 6250 } })
+B.login()
+B.state.xp = 12345
+xpEvent(B)
+local function barSet(world, variable, value) world.settings[variable]:SetValue(value) end
+local function label(world) return world.bar().children[4].fontStrings[1] end
+
+-- The controls of the panel.
+for _, variable in ipairs({ "DAILYXPBAR_TEXT_PERCENT", "DAILYXPBAR_TEXT_XP", "DAILYXPBAR_TEXT_REMAINING",
+        "DAILYXPBAR_TEXT_ON_HOVER" }) do
+    eq(B.settings[variable] and B.settings[variable].control.kind, "checkbox", "bar settings: " .. variable .. ", a checkbox")
+end
+eq(B.settings.DAILYXPBAR_TEXT_PERCENT.control.tooltip, "Progress through the level as a percentage: 47.3%. "
+    .. "Today's XP and rested XP then read as percentages too; otherwise, in XP.", "bar settings: percentage explained")
+eq(B.settings.DAILYXPBAR_TEXT_XP.control.tooltip, "XP in the level: 11,825 / 25,000.", "bar settings: XP explained")
+eq(B.settings.DAILYXPBAR_TEXT_REMAINING.control.tooltip, "XP left to the next level: 13,175 XP left.",
+    "bar settings: XP left explained")
+eq(B.settings.DAILYXPBAR_TEXT_ON_HOVER.control.tooltip, "Hides the text of the bar until the mouse is over it.",
+    "bar settings: text on hover explained")
+local size = B.settings.DAILYXPBAR_FONT_SIZE.control
+eq(size.kind, "slider", "bar settings: text size, a slider")
+eq(size.options.minValue .. "-" .. size.options.maxValue .. " in " .. size.options.steps .. " steps", "8-16 in 8 steps",
+    "bar settings: text size from 8 to 16")
+eq(size.options.labelType, 2, "bar settings: text size shown next to the slider")
+eq(size.tooltip, "Size of the text of the bar.", "bar settings: text size explained")
+eq(B.settings.DAILYXPBAR_TICKS.control.tooltip, "Thin lines across the bar to estimate the progress at a glance.",
+    "bar settings: ticks explained")
+local labels = {}
+for _, option in ipairs(B.settings.DAILYXPBAR_TICKS.control.options()) do
+    labels[#labels + 1] = option.value .. "=" .. option.label
+end
+eq(table.concat(labels, ", "), "0=None, 25=Every 25%, 10=Every 10%, 5=Every 5%", "bar settings: ticks")
+local savedB = B.env.DailyXPBarSettings
+eq(tostring(savedB.textPercent) .. " " .. tostring(savedB.textXP) .. " " .. tostring(savedB.textRemaining),
+    "true false false", "bar settings: defaults saved")
+
+-- Parts of the text, applied at once, also to /dxp.
+eq(B.text(), "Lvl 23 — 49.3% (+12.0% today) · rested 25.0%", "text: percentage by default")
+barSet(B, "DAILYXPBAR_TEXT_XP", true)
+barSet(B, "DAILYXPBAR_TEXT_REMAINING", true)
+eq(B.text(), "Lvl 23 — 49.3% · 12,345 / 25,000 · 12,655 XP left (+12.0% today) · rested 25.0%",
+    "text: all the parts, today and rested as percentages")
+B.slash("")
+contains(B.lastPrints(4), "Lvl 23 — 49.3% · 12,345 / 25,000 · 12,655 XP left (+12.0% today) · rested 25.0%",
+    "text: /dxp too")
+barSet(B, "DAILYXPBAR_TEXT_PERCENT", false)
+eq(B.text(), "Lvl 23 — 12,345 / 25,000 · 12,655 XP left (+3,020 today) · rested 6,250",
+    "text: without the percentage, today and rested in XP")
+barSet(B, "DAILYXPBAR_TEXT_REMAINING", false)
+eq(B.text(), "Lvl 23 — 12,345 / 25,000 (+3,020 today) · rested 6,250", "text: XP only")
+barSet(B, "DAILYXPBAR_TEXT_XP", false)
+eq(B.text(), "Lvl 23 (+3,020 today) · rested 6,250", "text: no part checked")
+barSet(B, "DAILYXPBAR_TEXT_REMAINING", true)
+eq(B.text(), "Lvl 23 — 12,655 XP left (+3,020 today) · rested 6,250", "text: XP left only")
+levelUp(B, 24, 1000)
+eq(B.text(), "Lvl 24 — 24,000 XP left (+1 lvl today) · rested 6,250", "text: level gained today")
+B.secretFields.rested = true
+xpEvent(B)
+eq(B.text(), "Lvl 24 — 24,000 XP left (+1 lvl today) · rested ?", "text: rested XP unreadable")
+B.secretFields.xp = true
+xpEvent(B)
+eq(B.text(), "Lvl 24 — ?", "text: XP unreadable")
+barSet(B, "DAILYXPBAR_TEXT_PERCENT", true)
+eq(B.text(), "Lvl 24 — ?%", "text: XP unreadable, with the percentage")
+B.secretFields.xp = nil
+xpEvent(B)
+eq(B.text(), "Lvl 24 — 4.0% · 24,000 XP left (+1 lvl today) · rested ?%", "text: rested XP unreadable, with the percentage")
+B.secretFields.rested = nil
+barSet(B, "DAILYXPBAR_TEXT_REMAINING", false)
+eq(B.text(), "Lvl 24 — 4.0% (+1 lvl today) · rested 25.0%", "text: back to the percentage")
+
+-- Text only on hover.
+check(label(B):IsShown(), "text on hover: text shown by default")
+barSet(B, "DAILYXPBAR_TEXT_ON_HOVER", true)
+check(not label(B):IsShown(), "text on hover: hidden at once")
+xpEvent(B)
+check(not label(B):IsShown(), "text on hover: still hidden after an update")
+B.hover()
+check(label(B):IsShown(), "text on hover: shown on hover")
+xpEvent(B)
+check(label(B):IsShown(), "text on hover: still shown while hovering")
+B.bar().scripts.OnLeave(B.bar())
+check(not label(B):IsShown(), "text on hover: hidden when the mouse leaves")
+barSet(B, "DAILYXPBAR_TEXT_ON_HOVER", false)
+check(label(B):IsShown(), "text on hover: shown again when unchecked")
+
+-- Text size.
+eq(select(2, label(B):GetFont()), 10, "text size: 10 by default")
+barSet(B, "DAILYXPBAR_FONT_SIZE", 14)
+eq(select(2, label(B):GetFont()), 14, "text size: applied at once")
+eq(select(3, label(B):GetFont()), "OUTLINE", "text size: outline kept")
+
+-- Ticks: none, every 25% or every 5%.
+B.resize(1000)
+barSet(B, "DAILYXPBAR_TICKS", 0)
+eq(#B.ticks(), 0, "ticks: none")
+barSet(B, "DAILYXPBAR_TICKS", 25)
+local ticksB = B.ticks()
+eq(#ticksB, 3, "ticks: every 25%")
+eq(ticksB[3].points[1][4], 750, "ticks: 75%")
+barSet(B, "DAILYXPBAR_TICKS", 5)
+ticksB = B.ticks()
+eq(#ticksB, 19, "ticks: every 5%")
+eq(ticksB[19].points[1][4], 950, "ticks: 95%")
+barSet(B, "DAILYXPBAR_TICKS", 10)
+eq(#B.ticks(), 9, "ticks: back to every 10%")
+
+-- Background opacity, a slider after the colors.
+local opacity = B.settings.DAILYXPBAR_BACKGROUND_OPACITY.control
+eq(opacity.kind, "slider", "background opacity: a slider")
+eq(opacity.options.minValue .. "-" .. opacity.options.maxValue .. " in " .. opacity.options.steps .. " steps",
+    "0-100 in 20 steps", "background opacity: from 0 to 100% by 5")
+eq(opacity.options.labelType, 2, "background opacity: shown next to the slider")
+eq(opacity.options.formatter and opacity.options.formatter(35), "35%", "background opacity: shown as a percentage")
+eq(opacity.options.formatter and opacity.options.formatter(34.9999), "35%", "background opacity: rounded")
+eq(size.options.formatter, nil, "text size: shown as a number")
+eq(opacity.tooltip, "Opacity of the background of the bar, where XP is still to earn. 0%: no background.",
+    "background opacity: explained")
+color(B.colors().background, 0, 0, 0, 0.5, "background opacity: 50% by default")
+barSet(B, "DAILYXPBAR_BACKGROUND_OPACITY", 80)
+color(B.colors().background, 0, 0, 0, 0.8, "background opacity: applied at once")
+barSet(B, "DAILYXPBAR_COLOR_BACKGROUND", "ff336699")
+color(B.colors().background, 0.2, 0.4, 0.6, 0.8, "background opacity: kept with a new color")
+barSet(B, "DAILYXPBAR_BACKGROUND_OPACITY", 0)
+color(B.colors().background, 0.2, 0.4, 0.6, 0, "background opacity: no background")
+color(B.colors().rested, 0.00, 0.39, 0.88, 0.45, "background opacity: rested XP unchanged")
+
+-- Kept on the next launch; damaged values back to the defaults.
+local B2 = M.newWorld({ savedSettings = M.deepcopy(B.env.DailyXPBarSettings) })
+B2.login()
+eq(select(2, label(B2):GetFont()), 14, "bar settings: kept on the next launch")
+color(B2.colors().background, 0.2, 0.4, 0.6, 0, "background opacity: kept on the next launch")
+for _, damaged in ipairs({ { textPercent = "no" }, { textXP = 1 }, { textRemaining = "yes" }, { textOnHover = "yes" }, { fontSize = 40 }, { fontSize = 4 }, { fontSize = 9.5 },
+        { fontSize = "12" }, { tickStep = 7 },
+        { backgroundOpacity = 101 }, { backgroundOpacity = -5 }, { backgroundOpacity = 0.5 } }) do
+    local key = next(damaged)
+    local B3 = M.newWorld({ savedSettings = damaged })
+    B3.login()
+    B3.resize(1000)
+    local defaults = { textPercent = true, textXP = false, textRemaining = false, textOnHover = false, fontSize = 10,
+                       tickStep = 10, backgroundOpacity = 50 }
+    eq(B3.env.DailyXPBarSettings[key], defaults[key], "bar settings: damaged " .. key .. " back to the default")
+    eq(B3.text(), "Lvl 23 — 37.3%", "bar settings: damaged " .. key .. ", text by default")
+    eq(#B3.ticks(), 9, "bar settings: damaged " .. key .. ", ticks by default")
+    color(B3.colors().background, 0, 0, 0, 0.5, "bar settings: damaged " .. key .. ", background by default")
+end
+
+-- A control the game can't create: the others and the colors remain.
+local B4 = M.newWorld()
+B4.env.Settings.CreateDropdown = nil
+B4.login()
+eq(table.concat(B4.panelRows(), " | "):gsub("^# New day[^|]*| ", ""), "# Bar | Text: percentage | Text: XP | Text: XP left | Text only on hover | Text size | "
+    .. "# Colors | XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
+    "bar settings: lists unavailable, the other settings remain")
+B4.slash("diag")
+contains(lastDiag(B4), "Settings menu (Settings): |cff33ff33OK|r", "bar settings: lists unavailable, diag OK")
+
+-- 27. Look of the bar: relief, border, spark ----------------------------------------------------
+local D = M.newWorld()
+D.login()
+D.resize(1000, 14)
+local decor = D.decor()
+check(D.bar().children[5].level > D.bar().children[3].level and D.bar().children[5].level < D.bar().children[4].level,
+    "look: decoration between the fills and the text")
+-- Relief: a light top half, a darker bottom half.
+eq(decor.shine and decor.shine.height, 7, "look: shine over the top half")
+eq(decor.shine and decor.shine.points[3][1], "TOP", "look: shine at the top")
+eq(decor.shine and table.concat(decor.shine.gradient.bottom, " ") .. " / " .. table.concat(decor.shine.gradient.top, " "),
+    "1 1 1 0 / 1 1 1 0.15", "look: shine, white fading downwards")
+eq(decor.shade and decor.shade.points[3][1], "BOTTOM", "look: shade at the bottom")
+eq(decor.shade and table.concat(decor.shade.gradient.bottom, " ") .. " / " .. table.concat(decor.shade.gradient.top, " "),
+    "0 0 0 0.3 / 0 0 0 0", "look: shade, black fading upwards")
+-- Border: four 1-pixel lines along the edges.
+eq(#decor.borders, 4, "look: four border lines")
+local sides = {}
+for _, line in ipairs(decor.borders) do
+    sides[#sides + 1] = line.points[1][1] .. "+" .. line.points[2][1] .. ":" .. (line.height or line.width)
+    color(line.color, 0, 0, 0, 0.8, "look: dark border")
+end
+table.sort(sides)
+eq(table.concat(sides, " "), "BOTTOMLEFT+BOTTOMRIGHT:1 TOPLEFT+BOTTOMLEFT:1 TOPLEFT+TOPRIGHT:1 TOPRIGHT+BOTTOMRIGHT:1",
+    "look: border on the four sides")
+-- Spark at the end of the current XP, taller than the bar.
+local sparkD = decor.spark
+eq(sparkD.texture, "Interface\\CastingBar\\UI-CastingBar-Spark", "spark: texture")
+eq(sparkD.blend, "ADD", "spark: glowing")
+check(sparkD.shown, "spark: shown")
+eq(sparkD.points[1][4], 1000 * 9325 / 25000, "spark: at the current XP")
+eq(sparkD.height, 28, "spark: twice the height of the bar")
+D.state.xp = 12500
+xpEvent(D)
+eq(sparkD.points[1][4], 500, "spark: follows the XP")
+D.resize(800, 14)
+eq(sparkD.points[1][4], 400, "spark: follows the width")
+D.state.xp = 0
+xpEvent(D)
+check(not sparkD.shown, "spark: hidden at the start of the bar")
+D.secretFields.xp = true
+xpEvent(D)
+check(not sparkD.shown, "spark: hidden when the XP is unreadable")
+-- Without the game's gradients: no relief, the rest works.
+local D2 = M.newWorld({ noCreateColor = true })
+D2.login()
+D2.resize(1000, 14)
+eq(D2.decor().shine, nil, "look without CreateColor: no relief")
+check(D2.decor().spark.shown and #D2.decor().borders == 4, "look without CreateColor: border and spark")
+
+-- French client.
+local FB = M.newWorld({ locale = "frFR", state = { rested = 6250 } })
+FB.login()
+FB.state.xp = 12345
+xpEvent(FB)
+barSet(FB, "DAILYXPBAR_TEXT_XP", true)
+barSet(FB, "DAILYXPBAR_TEXT_REMAINING", true)
+eq(FB.text(), "Niv 23 — 49,3 % · 12 345 / 25 000 · reste 12 655 XP (+12,0 % aujourd'hui) · repos 25,0 %",
+    "frFR: all the parts")
+barSet(FB, "DAILYXPBAR_TEXT_PERCENT", false)
+eq(FB.text(), "Niv 23 — 12 345 / 25 000 · reste 12 655 XP (+3 020 aujourd'hui) · repos 6 250", "frFR: XP and XP left")
+barSet(FB, "DAILYXPBAR_TEXT_XP", false)
+barSet(FB, "DAILYXPBAR_TEXT_REMAINING", false)
+eq(FB.text(), "Niv 23 (+3 020 aujourd'hui) · repos 6 250", "frFR: no part checked")
+labels = {}
+for _, option in ipairs(FB.settings.DAILYXPBAR_TICKS.control.options()) do labels[#labels + 1] = option.label end
+eq(table.concat(labels, ", "), "Aucune, Tous les 25 %, Tous les 10 %, Tous les 5 %", "frFR: ticks")
+eq(FB.settings.DAILYXPBAR_BACKGROUND_OPACITY.control.options.formatter(35), "35 %", "frFR: background opacity")
 
 print(("%d checks passed, %d failed"):format(passed, failed))
 if failed > 0 then error("tests failed") end

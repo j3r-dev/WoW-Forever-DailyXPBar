@@ -222,19 +222,37 @@ function M.newWorld(opts)
         function region:GetAlpha() return self.alpha end
         parent.regions[#parent.regions + 1] = region
     end
+    -- Shown, hidden (both frames and their regions).
+    local function addShown(region)
+        region.shown = true
+        function region:Show() self.shown = true end
+        function region:Hide() self.shown = false end
+        function region:SetShown(v) self.shown = v and true or false end
+        function region:IsShown() return self.shown end
+    end
     function Frame.CreateTexture(frame, _, layer)
         local tex = { layer = layer, points = {} }
         addAlpha(tex, frame)
+        addShown(tex)
         function tex:SetAllPoints() self.points = { "ALL" } end
         function tex:ClearAllPoints() self.points = {} end
         function tex:SetPoint(...) self.points[#self.points + 1] = { ... } end
         function tex:SetWidth(w) self.width = w end
+        function tex:SetHeight(h) self.height = h end
         function tex:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
+        function tex:SetTexture(path) self.texture = path end
+        function tex:SetBlendMode(mode) self.blend = mode end
+        -- Vertical gradient: min = bottom color, max = top color (ColorMixin).
+        function tex:SetGradient(orientation, minColor, maxColor)
+            assert(orientation == "VERTICAL" and minColor.GetRGBA and maxColor.GetRGBA, "SetGradient expects colors")
+            self.gradient = { bottom = { minColor:GetRGBA() }, top = { maxColor:GetRGBA() } }
+        end
         return tex
     end
     function Frame.CreateFontString(frame)
         local fs = { text = nil }
         addAlpha(fs, frame)
+        addShown(fs)
         function fs:SetFont(path, size, flags) self.font = path; self.size = size; self.flags = flags end
         function fs:GetFont() return self.font, self.size, self.flags end
         function fs:SetFontObject(o) self.fontObject = o end
@@ -304,7 +322,7 @@ function M.newWorld(opts)
     W.openedCategory = nil
     if not opts.noSettingsApi then
         local nextID = 100
-        env.Settings = { VarType = { String = "string" } }
+        env.Settings = { VarType = { String = "string", Boolean = "boolean", Number = "number" } }
         -- A category comes with its layout: the rows of the panel, in order.
         function env.Settings.RegisterVerticalLayoutCategory(name)
             nextID = nextID + 1
@@ -315,7 +333,7 @@ function M.newWorld(opts)
             return { name = name, GetID = function() return id end, layout = layout }, layout
         end
         function env.Settings.RegisterAddOnSetting(category, variable, key, tbl, varType, name, default)
-            assert(varType == "string", "unexpected setting type: " .. tostring(varType))
+            assert(type(default) == varType, "setting type " .. tostring(varType) .. " for " .. variable)
             if tbl[key] == nil then tbl[key] = default end
             local setting = { category = category, variable = variable, key = key, tbl = tbl, name = name, default = default }
             function setting:SetValueChangedCallback(fn) self.callback = fn end
@@ -331,6 +349,36 @@ function M.newWorld(opts)
             setting.swatch = { tooltip = tooltip }
             category.layout:AddInitializer({ setting = setting })
         end
+        -- Other controls: setting.control = { kind, tooltip, options }.
+        local function addControl(kind, varType)
+            return function(category, setting, options, tooltip)
+                if kind == "checkbox" then options, tooltip = nil, options end
+                assert(type(setting.default) == varType, kind .. " for a " .. type(setting.default) .. " setting")
+                setting.control = { kind = kind, tooltip = tooltip, options = options }
+                category.layout:AddInitializer({ setting = setting })
+            end
+        end
+        env.Settings.CreateCheckbox = addControl("checkbox", "boolean")
+        env.Settings.CreateSlider = addControl("slider", "number")
+        env.Settings.CreateDropdown = function(category, setting, options, tooltip)
+            assert(type(options) == "function", "dropdown options: a function")
+            setting.control = { kind = "dropdown", tooltip = tooltip, options = options }
+            category.layout:AddInitializer({ setting = setting })
+        end
+        function env.Settings.CreateSliderOptions(minValue, maxValue, rate)
+            local options = { minValue = minValue, maxValue = maxValue, steps = (maxValue - minValue) / rate }
+            function options:SetLabelFormatter(labelType, formatter)
+                self.labelType, self.formatter = labelType, formatter
+            end
+            return options
+        end
+        function env.Settings.CreateControlTextContainer()
+            local container = { data = {} }
+            function container:Add(value, label) table.insert(self.data, { value = value, label = label }) end
+            function container:GetData() return self.data end
+            return container
+        end
+        env.MinimalSliderWithSteppersMixin = { Label = { Right = 2 } }
         function env.Settings.RegisterAddOnCategory(category) W.registeredCategory = category end
         function env.Settings.OpenToCategory(id) W.openedCategory = id end
         if not opts.noSectionHeaders then
@@ -362,6 +410,11 @@ function M.newWorld(opts)
     env.DailyXPBarSettings = deepcopy(opts.savedSettings)
 
     env.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+    if not opts.noCreateColor then
+        env.CreateColor = function(r, g, b, a)
+            return { GetRGBA = function() return r, g, b, a end }
+        end
+    end
     env.GameFontHighlightSmall = { name = "GameFontHighlightSmall" }
     env.SlashCmdList = {}
     env.DailyXPBarDB = deepcopy(opts.savedDB)
@@ -468,7 +521,18 @@ function M.newWorld(opts)
     function W.ticks()
         local out = {}
         for _, region in ipairs(env.DailyXPBarFrame.children[4].regions) do
-            if region.SetColorTexture then out[#out + 1] = region end
+            if region.SetColorTexture and region.shown then out[#out + 1] = region end
+        end
+        return out
+    end
+    -- Decoration: relief (shine, shade), border lines, spark.
+    function W.decor()
+        local out = { borders = {} }
+        for _, region in ipairs(env.DailyXPBarFrame.children[5].regions) do
+            if region.blend then out.spark = region
+            elseif region.layer == "ARTWORK" then out.borders[#out.borders + 1] = region
+            elseif region.gradient and region.gradient.top[4] > 0 then out.shine = region
+            elseif region.gradient then out.shade = region end
         end
         return out
     end

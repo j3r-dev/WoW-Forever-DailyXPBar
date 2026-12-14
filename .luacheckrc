@@ -19,7 +19,8 @@ files["DailyXPBar/"] = {
         -- Interface
         "UIParent", "GameTooltip", "GameFontHighlightSmall", "STANDARD_TEXT_FONT", "PixelUtil",
         "EventRegistry", "EditModeManagerFrame", "StatusTrackingBarInfo",
-        "Settings", "CreateSettingsListSectionHeaderInitializer",
+        "Settings", "CreateSettingsListSectionHeaderInitializer", "MinimalSliderWithSteppersMixin",
+            "CreateColor",
     },
 }
 -- Displayed strings: long lines.

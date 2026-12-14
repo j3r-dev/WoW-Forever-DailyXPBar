@@ -1,17 +1,22 @@
--- DailyXPBar's own bar: the three fills, the 10% ticks, colors, text and tooltip.
+-- DailyXPBar's own bar: the three fills, relief, border, spark, ticks, colors,
+-- text and tooltip.
 local _, ns = ...
 local L = ns.L
 
 local BAR_TEXTURE   = "Interface\\TargetingFrame\\UI-StatusBar"
-local FONT_SIZE     = 10
--- Ticks: a thin line every 10%, transparent enough to stay discreet.
-local TICK_SEGMENTS = 10
+local SPARK_TEXTURE = "Interface\\CastingBar\\UI-CastingBar-Spark"
+-- Ticks: thin lines, transparent enough to stay discreet.
 local TICK_COLOR    = { 1, 1, 1, 0.25 }
+local BORDER_COLOR  = { 0, 0, 0, 0.8 }
+-- Relief: a light top half and a darker bottom half, over all the zones.
+local SHINE_ALPHA   = 0.15
+local SHADE_ALPHA   = 0.3
 
 -- Colors of the bar's zones, set in Options > AddOns > DailyXPBar. Values use
--- the AARRGGBB format of Blizzard's settings; only RR, GG and BB are used. Each
--- zone has a fixed transparency: Blizzard's color picker in the settings doesn't
--- offer one.
+-- the AARRGGBB format of Blizzard's settings; only RR, GG and BB are used: the
+-- color picker of the settings doesn't offer transparency. Each zone has a fixed
+-- transparency (alpha), except the background, whose opacity is a setting of the
+-- bar (opacity: its key).
 ns.COLOR_SETTINGS = {
     { key = "colorBefore", variable = "DAILYXPBAR_COLOR_BEFORE", default = "ff94008c", alpha = 1,
       name = L.COLOR_BEFORE, tooltip = L.COLOR_BEFORE_TOOLTIP },
@@ -19,31 +24,93 @@ ns.COLOR_SETTINGS = {
       name = L.COLOR_TODAY, tooltip = L.COLOR_TODAY_TOOLTIP },
     { key = "colorRested", variable = "DAILYXPBAR_COLOR_RESTED", default = "ff0063e0", alpha = 0.45,
       name = L.COLOR_RESTED, tooltip = L.COLOR_RESTED_TOOLTIP },
-    { key = "colorBackground", variable = "DAILYXPBAR_COLOR_BACKGROUND", default = "ff000000", alpha = 0.5,
-      name = L.COLOR_BACKGROUND, tooltip = L.COLOR_BACKGROUND_TOOLTIP },
+    { key = "colorBackground", variable = "DAILYXPBAR_COLOR_BACKGROUND", default = "ff000000",
+      opacity = "backgroundOpacity", name = L.COLOR_BACKGROUND, tooltip = L.COLOR_BACKGROUND_TOOLTIP },
 }
+
+-- Settings of the bar, under "Bar" in the settings panel, in this order, or after
+-- the colors (underColors). Account-wide, like the colors. A checkbox for a
+-- boolean, a slider from min to max (by step, shown as a percentage if percent),
+-- or a list of values (in the order of the list, with their labels).
+ns.BAR_SETTINGS = {
+    { key = "textPercent", variable = "DAILYXPBAR_TEXT_PERCENT", default = true,
+      name = L.OPTIONS_TEXT_PERCENT, tooltip = L.OPTIONS_TEXT_PERCENT_TOOLTIP },
+    { key = "textXP", variable = "DAILYXPBAR_TEXT_XP", default = false,
+      name = L.OPTIONS_TEXT_XP, tooltip = L.OPTIONS_TEXT_XP_TOOLTIP },
+    { key = "textRemaining", variable = "DAILYXPBAR_TEXT_REMAINING", default = false,
+      name = L.OPTIONS_TEXT_REMAINING, tooltip = L.OPTIONS_TEXT_REMAINING_TOOLTIP },
+    { key = "textOnHover", variable = "DAILYXPBAR_TEXT_ON_HOVER", default = false,
+      name = L.OPTIONS_TEXT_ON_HOVER, tooltip = L.OPTIONS_TEXT_ON_HOVER_TOOLTIP },
+    { key = "fontSize", variable = "DAILYXPBAR_FONT_SIZE", default = 10, min = 8, max = 16,
+      name = L.OPTIONS_FONT_SIZE, tooltip = L.OPTIONS_FONT_SIZE_TOOLTIP },
+    { key = "tickStep", variable = "DAILYXPBAR_TICKS", default = 10, values = { 0, 25, 10, 5 },
+      labels = { [0] = L.TICKS_NONE, [25] = L.TICKS_EVERY:format(25), [10] = L.TICKS_EVERY:format(10),
+                 [5] = L.TICKS_EVERY:format(5) },
+      name = L.OPTIONS_TICKS, tooltip = L.OPTIONS_TICKS_TOOLTIP },
+    { key = "backgroundOpacity", variable = "DAILYXPBAR_BACKGROUND_OPACITY", default = 50, min = 0, max = 100,
+      step = 5, percent = true, underColors = true,
+      name = L.OPTIONS_BACKGROUND_OPACITY, tooltip = L.OPTIONS_BACKGROUND_OPACITY_TOOLTIP },
+}
+
+-- True if value is allowed for the setting entry.
+function ns.isValidBarSetting(entry, value)
+    if entry.values then
+        for _, allowed in ipairs(entry.values) do
+            if value == allowed then return true end
+        end
+        return false
+    end
+    if entry.min then
+        return type(value) == "number" and value == math.floor(value) and value >= entry.min and value <= entry.max
+    end
+    return type(value) == "boolean"
+end
+
+-- Current value of a setting of the bar; the default if missing or damaged.
+local function barSetting(key)
+    for _, entry in ipairs(ns.BAR_SETTINGS) do
+        if entry.key == key then
+            local value = ns.settings and ns.settings[key]
+            if ns.isValidBarSetting(entry, value) then return value end
+            return entry.default
+        end
+    end
+end
 
 ---------------------------------------------------------------------------
 -- Texts
 ---------------------------------------------------------------------------
 
--- "Lvl 23 — 49.3% (+12.0% today) · rested 25.0%"
+-- Text of the bar, with the parts checked in the settings (percentage, XP, XP left):
+--   "Lvl 23 — 49.3% · 12,325 / 25,000 · 12,675 XP left (+12.0% today) · rested 25.0%"
+-- Today's XP and rested XP read as percentages if the percentage is shown, in XP
+-- otherwise. With no part checked: "Lvl 23 (+3,000 today) · rested 6,250".
 function ns.buildBarText(s)
-    local db = ns.db
-    if not s.valid or not ns.hasSnapshot() then
-        return L.BAR_LEVEL:format(s.level and tostring(s.level) or "?", ns.unknownPercent())
+    local db, percent = ns.db, barSetting("textPercent")
+    local function amount(xp)
+        if percent then return ns.fmtPercent(xp, s.max) end
+        return ns.fmtInt(xp)
     end
-    local text = L.BAR_LEVEL:format(s.level, ns.fmtPercent(s.xp, s.max))
+    local unknown = percent and ns.unknownPercent() or "?"
+    if not s.valid or not ns.hasSnapshot() then
+        return L.BAR_LEVEL:format(s.level and tostring(s.level) or "?", unknown)
+    end
+    local parts = {}
+    if percent then parts[#parts + 1] = ns.fmtPercent(s.xp, s.max) end
+    if barSetting("textXP") then parts[#parts + 1] = ns.fmtInt(s.xp) .. " / " .. ns.fmtInt(s.max) end
+    if barSetting("textRemaining") then parts[#parts + 1] = L.BAR_REMAINING:format(ns.fmtInt(s.max - s.xp)) end
+    local text = #parts > 0 and L.BAR_LEVEL:format(s.level, table.concat(parts, L.BAR_SEPARATOR))
+        or L.BAR_LEVEL_ONLY:format(s.level)
     local levels = s.level - db.startLevel
     if levels > 0 then
         text = text .. L.BAR_LEVELS_TODAY:format(levels)
     elseif s.xp > db.startXP then
-        text = text .. L.BAR_PCT_TODAY:format(ns.fmtPercent(s.xp - db.startXP, s.max))
+        text = text .. L.BAR_TODAY:format(amount(s.xp - db.startXP))
     end
     if s.rested == nil then
-        text = text .. L.BAR_RESTED:format(ns.unknownPercent())
+        text = text .. L.BAR_RESTED:format(unknown)
     elseif s.rested > 0 then
-        text = text .. L.BAR_RESTED:format(ns.fmtPercent(s.rested, s.max))
+        text = text .. L.BAR_RESTED:format(amount(s.rested))
     end
     return text
 end
@@ -158,7 +225,7 @@ end
 local function colorOf(entry)
     local r, g, b = ns.parseHexColor(ns.settings and ns.settings[entry.key])
     if not r then r, g, b = ns.parseHexColor(entry.default) end
-    return r, g, b, entry.alpha
+    return r, g, b, entry.opacity and barSetting(entry.opacity) / 100 or entry.alpha
 end
 
 local COLOR_TARGETS = {
@@ -175,23 +242,60 @@ function ns.applyColors()
 end
 ns.applyColors()
 
+-- Text and ticks, above everything else.
 local overlay = CreateFrame("Frame", nil, bar)
 overlay:SetAllPoints()
 local label = overlay:CreateFontString(nil, "OVERLAY")
-label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", FONT_SIZE, "OUTLINE")
-if not label:GetFont() then
-    label:SetFontObject(GameFontHighlightSmall)
-end
 label:SetTextColor(1, 1, 1)
 label:SetPoint("CENTER")
 
--- Ticks, above the fills and below the text. Their position depends on the
--- bar's width, only known once the bar is anchored.
+-- Decoration, between the fills and the text: relief over all the zones, a thin
+-- border, and the spark at the end of the current XP.
+local decor = CreateFrame("Frame", nil, bar)
+decor:SetAllPoints()
+
+-- Relief: vertical gradients (bottom color, top color), if the game offers them.
+local function addGradient(r, g, b, bottomAlpha, topAlpha, top)
+    if type(CreateColor) ~= "function" then return end
+    local texture = decor:CreateTexture(nil, "BORDER")
+    texture:SetColorTexture(1, 1, 1, 1)
+    if not pcall(texture.SetGradient, texture, "VERTICAL",
+            CreateColor(r, g, b, bottomAlpha), CreateColor(r, g, b, topAlpha)) then
+        texture:Hide()
+        return
+    end
+    texture:SetPoint("LEFT")
+    texture:SetPoint("RIGHT")
+    texture:SetPoint(top and "TOP" or "BOTTOM")
+    return texture
+end
+local shine = addGradient(1, 1, 1, 0, SHINE_ALPHA, true)
+local shade = addGradient(0, 0, 0, SHADE_ALPHA, 0, false)
+
+-- Border: four lines along the inside edges.
+local borders = {}
+for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+    local line = decor:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(unpack(BORDER_COLOR))
+    borders[side] = line
+end
+
+local spark = decor:CreateTexture(nil, "OVERLAY")
+spark:SetTexture(SPARK_TEXTURE)
+spark:SetBlendMode("ADD")
+spark:SetWidth(12)
+spark:Hide()
+
+-- Ticks, above the fills and below the text, created as needed (19 at most).
+-- Their position depends on the bar's width, only known once the bar is anchored.
 local ticks = {}
-for i = 1, TICK_SEGMENTS - 1 do
-    local tick = overlay:CreateTexture(nil, "ARTWORK")
-    tick:SetColorTexture(unpack(TICK_COLOR))
-    ticks[i] = tick
+local function getTick(i)
+    if not ticks[i] then
+        local tick = overlay:CreateTexture(nil, "ARTWORK")
+        tick:SetColorTexture(unpack(TICK_COLOR))
+        ticks[i] = tick
+    end
+    return ticks[i]
 end
 
 -- Thickness rounded to a whole number of screen pixels (at least 1), so that
@@ -204,29 +308,106 @@ local function tickThickness()
     return 1
 end
 
-local ticksWidth, ticksThickness
-local function layoutTicks()
-    local width = bar:GetWidth()
-    if type(width) ~= "number" or ns.isSecret(width) or width <= 0 then return end
-    local thickness = tickThickness()
-    if width == ticksWidth and thickness == ticksThickness then return end
-    ticksWidth, ticksThickness = width, thickness
-    for i, tick in ipairs(ticks) do
-        local x = width * i / TICK_SEGMENTS
-        tick:ClearAllPoints()
-        tick:SetPoint("TOP", overlay, "TOPLEFT", x, 0)
-        tick:SetPoint("BOTTOM", overlay, "BOTTOMLEFT", x, 0)
-        tick:SetWidth(thickness)
-    end
+-- Width and height of the bar; nil until it is anchored.
+local function barSize()
+    local width, height = bar:GetWidth(), bar:GetHeight()
+    if type(width) ~= "number" or ns.isSecret(width) or width <= 0 then return nil end
+    if type(height) ~= "number" or ns.isSecret(height) or height <= 0 then return nil end
+    return width, height
 end
-bar:SetScript("OnSizeChanged", layoutTicks)
+
+-- Ticks, border and relief: placed again when the size, the scale or the step of
+-- the ticks changes.
+local laidOut = {}
+local function layoutBar()
+    local width, height = barSize()
+    if not width then return end
+    local thickness, step = tickThickness(), barSetting("tickStep")
+    if width == laidOut.width and height == laidOut.height and thickness == laidOut.thickness
+            and step == laidOut.step then
+        return
+    end
+    laidOut.width, laidOut.height, laidOut.thickness, laidOut.step = width, height, thickness, step
+    local segments = step > 0 and 100 / step or 0
+    for i = 1, math.max(segments - 1, #ticks) do
+        local tick = getTick(i)
+        if i < segments then
+            local x = width * i / segments
+            tick:ClearAllPoints()
+            tick:SetPoint("TOP", overlay, "TOPLEFT", x, 0)
+            tick:SetPoint("BOTTOM", overlay, "BOTTOMLEFT", x, 0)
+            tick:SetWidth(thickness)
+            tick:Show()
+        else
+            tick:Hide()
+        end
+    end
+    for side, line in pairs(borders) do
+        line:ClearAllPoints()
+        if side == "TOP" or side == "BOTTOM" then
+            line:SetPoint(side .. "LEFT")
+            line:SetPoint(side .. "RIGHT")
+            line:SetHeight(thickness)
+        else
+            line:SetPoint("TOP" .. side)
+            line:SetPoint("BOTTOM" .. side)
+            line:SetWidth(thickness)
+        end
+    end
+    if shine then shine:SetHeight(height / 2) end
+    if shade then shade:SetHeight(height / 2) end
+end
+
+-- Spark at the end of the current XP, a little taller than the bar; hidden at
+-- both ends of the bar.
+local function placeSpark(fraction)
+    local width, height = barSize()
+    if not width or fraction <= 0 or fraction >= 1 then
+        spark:Hide()
+        return
+    end
+    spark:ClearAllPoints()
+    spark:SetPoint("CENTER", decor, "LEFT", width * fraction, 0)
+    spark:SetHeight(height * 2)
+    spark:Show()
+end
+
+local sparkFraction = 0
+bar:SetScript("OnSizeChanged", function()
+    layoutBar()
+    placeSpark(sparkFraction)
+end)
+
+-- Text shown, unless it only shows on hover.
+local function updateLabelShown()
+    label:SetShown(bar.hovered or not barSetting("textOnHover"))
+end
+
+-- Font size and ticks, from the settings.
+function ns.applyBarStyle()
+    label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", barSetting("fontSize"), "OUTLINE")
+    if not label:GetFont() then
+        label:SetFontObject(GameFontHighlightSmall)
+    end
+    updateLabelShown()
+    layoutBar()
+end
+ns.applyBarStyle()
+
+-- A setting of the bar changed: applied at once.
+function ns.refreshBar()
+    ns.applyColors()
+    ns.applyBarStyle()
+    if bar:IsShown() then ns.render(ns.readState()) end
+end
 
 function ns.setFrameLevels(base)
     bar:SetFrameLevel(base)
     restedFill:SetFrameLevel(base + 1)
     todayFill:SetFrameLevel(base + 2)
     beforeFill:SetFrameLevel(base + 3)
-    overlay:SetFrameLevel(base + 4)
+    decor:SetFrameLevel(base + 4)
+    overlay:SetFrameLevel(base + 5)
 end
 
 function ns.render(s)
@@ -243,7 +424,10 @@ function ns.render(s)
     todayFill:SetValue(xpEnd)
     restedFill:SetValue(restedEnd)
     label:SetText(ns.buildBarText(s))
-    layoutTicks()
+    updateLabelShown()
+    layoutBar()
+    sparkFraction = xpEnd
+    placeSpark(xpEnd)
 end
 
 function ns.showTooltip(owner)
@@ -255,10 +439,12 @@ end
 
 bar:SetScript("OnEnter", function(self)
     self.hovered = true
+    updateLabelShown()
     ns.showTooltip(self)
 end)
 bar:SetScript("OnLeave", function(self)
     self.hovered = false
+    updateLabelShown()
     GameTooltip:Hide()
 end)
 -- Right-click: settings panel.
