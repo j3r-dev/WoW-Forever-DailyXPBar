@@ -22,7 +22,6 @@ ns.ADDON_NAME = ADDON_NAME
 --               play clock and recent gains of the pace, start of the level
 --   ns.settings DailyXPBarSettings, account-wide: colors
 ns.state = {
-    inEditMode = false,         -- Edit Mode open: Blizzard's bar is shown so it can be moved
     disabledForSession = false, -- /dxp off: original Blizzard bars until /dxp on or /reload
     asleep = false,             -- max level: inactive until the end of the session (Main.lua)
 }

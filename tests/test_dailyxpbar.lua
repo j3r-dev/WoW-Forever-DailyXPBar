@@ -372,15 +372,22 @@ Wt.advance(5)
 check(Wt.bar():IsShown(), "XP max at 0 when entering the world: bar shown on the second pass")
 eq(countPrinted(Wt, INACTIVE), 0, "XP max at 0 when entering the world: not inactive")
 
--- 12. Edit Mode ---------------------------------------------------------------------------
-W.env.EditModeManagerFrame:Show()
-W.env.EventRegistry:TriggerEvent("EditMode.Enter")
-check(not W.bar():IsShown(), "Edit Mode: DailyXPBar hidden")
-contentVisible(W, W.container(), "Edit Mode: Blizzard's bar visible")
-W.env.EditModeManagerFrame:Hide()
-W.env.EventRegistry:TriggerEvent("EditMode.Exit")
-check(W.bar():IsShown(), "leaving Edit Mode: DailyXPBar shown again")
-contentHidden(W, W.container(), "leaving Edit Mode: Blizzard's bar invisible")
+-- 12. Edit Mode: DailyXPBar stays shown, Blizzard's bar stays invisible ------------------------
+-- Blizzard rearranges its bars when Edit Mode opens and closes: each signal
+-- (EventRegistry, EditModeManagerFrame) makes DailyXPBar hide them again.
+local xpBarW = W.container().bars[W.BarsEnum.Experience]
+for _, step in ipairs({
+    { "Edit Mode open (EventRegistry)", function() W.env.EventRegistry:TriggerEvent("EditMode.Enter") end },
+    { "Edit Mode closed (EventRegistry)", function() W.env.EventRegistry:TriggerEvent("EditMode.Exit") end },
+    { "Edit Mode open (EditModeManagerFrame)", function() W.env.EditModeManagerFrame:Show() end },
+    { "Edit Mode closed (EditModeManagerFrame)", function() W.env.EditModeManagerFrame:Hide() end },
+}) do
+    xpBarW:SetAlpha(1)
+    step[2]()
+    W.advance(2)
+    check(W.bar():IsShown(), step[1] .. ": DailyXPBar shown")
+    contentHidden(W, W.container(), step[1] .. ": Blizzard's bar invisible")
+end
 
 -- 13. Tracked reputation: in Forever, it takes the main container and XP moves
 --     to the secondary container ---------------------------------------------------------

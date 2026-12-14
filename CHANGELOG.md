@@ -13,6 +13,10 @@ In the **Bar** section of the settings:
 
 Under **Colors**, the new **Text** setting chooses the color of the text, white by default.
 
+### Edit Mode
+
+DailyXPBar now stays shown in Edit Mode, with its look and height, so you see where it goes. Drag the blue frame as usual to move it.
+
 ### Sharper text
 
 The text of the bar has a soft drop shadow instead of a black outline, which looked jagged at small sizes.

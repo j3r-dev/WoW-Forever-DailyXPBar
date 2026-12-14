@@ -58,7 +58,7 @@ function ns.update(checkConsistency)
     ns.tickPlayTime(ns.isPlaying(s)) -- before syncData, which records the gains
     ns.trackLevel(s)
     ns.syncData(s, checkConsistency)
-    local showOurs = not ns.isXPBlocked(s) and not state.inEditMode and not state.disabledForSession
+    local showOurs = not ns.isXPBlocked(s) and not state.disabledForSession
     ns.layout(showOurs)
     bar:SetShown(showOurs)
     if showOurs then

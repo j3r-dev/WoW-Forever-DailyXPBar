@@ -213,22 +213,19 @@ function ns.containerLabel(c)
 end
 
 ---------------------------------------------------------------------------
--- Edit Mode: Blizzard's bar comes back so that it can be moved.
+-- Edit Mode: DailyXPBar stays shown, with its look and height. Edit Mode's
+-- frame sits above it (frame level 1000) and receives the clicks, so the bar
+-- moves as usual. Blizzard rearranges its bars when Edit Mode opens and
+-- closes: DailyXPBar checks its placement again.
 ---------------------------------------------------------------------------
-
-local function setEditMode(active)
-    if ns.state.inEditMode == active then return end
-    ns.state.inEditMode = active
-    ns.update(false)
-end
 
 function ns.setupEditModeHooks()
     if EventRegistry and EventRegistry.RegisterCallback then
-        EventRegistry:RegisterCallback("EditMode.Enter", function() setEditMode(true) end, bar)
-        EventRegistry:RegisterCallback("EditMode.Exit", function() setEditMode(false) end, bar)
+        EventRegistry:RegisterCallback("EditMode.Enter", requestLayout, bar)
+        EventRegistry:RegisterCallback("EditMode.Exit", requestLayout, bar)
     end
     if EditModeManagerFrame then
-        EditModeManagerFrame:HookScript("OnShow", function() setEditMode(true) end)
-        EditModeManagerFrame:HookScript("OnHide", function() setEditMode(false) end)
+        EditModeManagerFrame:HookScript("OnShow", requestLayout)
+        EditModeManagerFrame:HookScript("OnHide", requestLayout)
     end
 end

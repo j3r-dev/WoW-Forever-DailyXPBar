@@ -187,7 +187,7 @@ Reference code: `Blizzard_StatusTrackingBar`, `forever` branch of the public [Ge
 - **Placement**: DailyXPBar is anchored to the bottom corners of the container showing XP, whose content is made invisible. It therefore follows its position and width, including after a move in Edit Mode. Its height is the container's, times the **Height of the bar** setting, read again on every update: a taller bar grows upwards.
   - If no container shows XP (transition, or XP left out by Blizzard), DailyXPBar goes on an empty container without hiding anything.
   - If both containers are busy, it sits just above the secondary one.
-- **Edit Mode**: DailyXPBar hides itself and Blizzard's bars come back, so that they can be moved.
+- **Edit Mode**: DailyXPBar stays shown, with its look and height, so you see where it goes. Edit Mode's blue frame sits above it (frame level 1000) and receives the clicks: the bar moves as usual. Blizzard rearranges its bars when Edit Mode opens and closes, so DailyXPBar checks its placement again, as after a bar change.
 - **Updates**: when Blizzard changes a bar (`ApplyPendingBarToShow`), DailyXPBar moves on the next frame, then checks again 1.5 s later, once the fades are over.
 
 **Pitfalls found, to keep in mind**:
@@ -382,7 +382,7 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 - [ ] Online during the reset (05:00): the green zone starts again from zero, without a logout. At the first login after the reset, it does.
 - [ ] Max level: `/dump UnitXP("player"), UnitXPMax("player"), IsPlayerAtEffectiveMaxLevel(), GetMaxLevelForPlayerExpansion()` on a max-level character gives `true` for the third value, or the character's level for the fourth one.
 - [ ] Max level reached: the bar goes away, Blizzard's bars come back, and the chat says DailyXPBar is inactive.
-- [ ] Height of the bar: taller, it grows upwards; the text, the ticks, the border and the spark follow, and it still follows Blizzard's bar when moved in Edit Mode.
+- [ ] Height of the bar: taller, it grows upwards; the text, the ticks, the border and the spark follow.
 
 ---
 
