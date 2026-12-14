@@ -406,7 +406,7 @@ contentVisible(W, W.secondary(), "untracked: secondary container restored")
 -- nowhere. DailyXPBar goes on the empty container without hiding anything.
 W.showBars(E.Reputation, E.None)
 eq(W.bar().points[1][2], W.secondary(), "XP left out: DailyXPBar on the empty container")
-eq(W.bar().points[1][1], "TOPLEFT", "XP left out: on the container, not above")
+eq(W.bar().points[1][3], "BOTTOMLEFT", "XP left out: on the container, not above")
 contentVisible(W, W.container(), "XP left out: reputation visible")
 contentVisible(W, W.secondary(), "XP left out: nothing hidden")
 check(W.bar():IsShown(), "XP left out: DailyXPBar shown")
@@ -417,7 +417,7 @@ contains(lastDiag(W), "DailyXPBar: |cff33ff33OK|r (on the secondary container, h
 
 -- Both containers busy (reputation + honor): above the secondary one.
 W.showBars(E.Reputation, E.Honor)
-eq(W.bar().points[1][1], "BOTTOMLEFT", "containers busy: DailyXPBar above")
+eq(W.bar().points[1][3], "TOPLEFT", "containers busy: DailyXPBar above")
 eq(W.bar().points[1][2], W.secondary(), "containers busy: above the secondary container")
 eq(W.bar().height, 17, "containers busy: same height as the bars")
 contentVisible(W, W.container(), "containers busy: reputation visible")
@@ -529,7 +529,8 @@ color(col.before, 0.58, 0.00, 0.55, 1, "colors: purple by default")
 color(col.today, 0.10, 0.80, 0.30, 1, "colors: green by default")
 color(col.rested, 0.00, 0.39, 0.88, 0.45, "colors: translucent blue by default")
 color(col.background, 0, 0, 0, 0.5, "colors: semi-transparent background by default")
-for _, variable in ipairs({ "DAILYXPBAR_COLOR_BEFORE", "DAILYXPBAR_COLOR_TODAY",
+color(col.text, 1, 1, 1, 1, "colors: white text by default")
+for _, variable in ipairs({ "DAILYXPBAR_COLOR_TEXT", "DAILYXPBAR_COLOR_BEFORE", "DAILYXPBAR_COLOR_TODAY",
                             "DAILYXPBAR_COLOR_RESTED", "DAILYXPBAR_COLOR_BACKGROUND" }) do
     local s = W15.settings[variable]
     check(s ~= nil and s.swatch ~= nil and s.callback ~= nil, "settings: " .. variable .. " with a color picker")
@@ -546,17 +547,22 @@ W15.settings.DAILYXPBAR_COLOR_RESTED:SetValue("ffff0000")
 color(W15.colors().rested, 1, 0, 0, 0.45, "settings: rested keeps its transparency")
 W15.settings.DAILYXPBAR_COLOR_BACKGROUND:SetValue("00336699") -- the format's alpha is ignored
 color(W15.colors().background, 0.2, 0.4, 0.6, 0.5, "settings: background keeps its transparency")
+W15.settings.DAILYXPBAR_COLOR_TEXT:SetValue("ffffcc00")
+color(W15.colors().text, 1, 0.8, 0, 1, "settings: text color applied live")
+eq(W15.settings.DAILYXPBAR_COLOR_TEXT.swatch.tooltip, "Color of the text of the bar.", "settings: text color explained")
 
 -- Colors are kept on the next launch (account-wide settings).
 local W16 = M.newWorld({ savedSettings = M.deepcopy(W15.env.DailyXPBarSettings) })
 W16.login()
 color(W16.colors().today, 1, 0.8, 0, 1, "settings: color kept on the next launch")
+color(W16.colors().text, 1, 0.8, 0, 1, "settings: text color kept on the next launch")
 
 -- A damaged value goes back to the default color.
-local W17 = M.newWorld({ savedSettings = { colorBefore = "not a color", colorToday = 42 } })
+local W17 = M.newWorld({ savedSettings = { colorBefore = "not a color", colorToday = 42, colorText = "red" } })
 W17.login()
 color(W17.colors().before, 0.58, 0.00, 0.55, 1, "settings: damaged value replaced by the default purple")
 eq(W17.env.DailyXPBarSettings.colorToday, "ff1acc4d", "settings: damaged value fixed in the settings")
+color(W17.colors().text, 1, 1, 1, 1, "settings: damaged text color back to white")
 
 -- /dxp config opens the category.
 W15.slash("config")
@@ -578,8 +584,9 @@ contains(W15.lastPrints(1), "can't open the settings menu right now", "right-cli
 -- The panel starts with the time of the next day, computed each time it shows,
 -- then the colors under their header.
 eq(table.concat(W15.panelRows(), " | "), "# New day at 05:00 (in 13 h 59 min) | "
-    .. "# Bar | Text: percentage | Text: XP | Text: XP left | Text only on hover | Text size | Ticks | # Colors | "
-    .. "XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
+    .. "# Bar | Text: percentage | Text: XP | Text: XP left | Text only on hover | Text size | Font | "
+    .. "Ticks | Height of the bar | # Colors | "
+    .. "Text | XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
     "settings panel: rows")
 eq(W15.panelHeaderTooltip(1), "Today's XP is counted from the daily server reset, at the time given by the game, "
     .. "or from midnight if the game doesn't give it.", "settings panel: next day explained")
@@ -590,13 +597,13 @@ eq(W15.panelRows()[1], "# New day at 05:00 (in 12 h 59 min)", "settings panel: n
 local W15b = M.newWorld({ noSectionHeaders = true })
 W15b.login()
 eq(table.concat(W15b.panelRows(), " | "), "Text: percentage | Text: XP | Text: XP left | Text only on hover | "
-    .. "Text size | Ticks | "
-    .. "XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
+    .. "Text size | Font | Ticks | Height of the bar | "
+    .. "Text | XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
     "settings panel without headers: the settings alone")
 local W15c = M.newWorld()
 W15c.env.CreateSettingsListSectionHeaderInitializer = function() error("broken") end
 W15c.login()
-eq(#W15c.panelRows(), 11, "settings panel, headers failing: settings still there")
+eq(#W15c.panelRows(), 14, "settings panel, headers failing: settings still there")
 W15c.slash("diag")
 contains(lastDiag(W15c), "Settings menu (Settings): |cff33ff33OK|r", "settings panel, headers failing: diag OK")
 
@@ -668,8 +675,8 @@ contains(F.lastPrints(4), "Nouvelle journée à 05:00 (dans 13 h 59 min)", "frFR
 contains(F.lastPrints(4), "Commandes : /dxp config, /dxp reset, /dxp diag, /dxp off, /dxp on", "frFR: /dxp help")
 eq(table.concat(F.panelRows(), " | "), "# Nouvelle journée à 05:00 (dans 13 h 59 min) | # Barre | "
     .. "Texte : pourcentage | Texte : XP | Texte : XP restante | Texte seulement au survol | Taille du texte | "
-    .. "Graduations | # Couleurs | "
-    .. "XP avant aujourd'hui | XP gagnée aujourd'hui | XP de repos | Fond (reste à gagner) | Opacité du fond",
+    .. "Police | Graduations | Hauteur de la barre | # Couleurs | "
+    .. "Texte | XP avant aujourd'hui | XP gagnée aujourd'hui | XP de repos | Fond (reste à gagner) | Opacité du fond",
     "frFR: settings panel")
 eq(F.panelHeaderTooltip(1), "L'XP du jour est comptée depuis le reset quotidien du serveur, à l'heure donnée par le jeu, "
     .. "ou depuis minuit si le jeu ne la donne pas.", "frFR: settings next day tooltip")
@@ -1200,7 +1207,33 @@ check(label(B):IsShown(), "text on hover: shown again when unchecked")
 eq(select(2, label(B):GetFont()), 10, "text size: 10 by default")
 barSet(B, "DAILYXPBAR_FONT_SIZE", 14)
 eq(select(2, label(B):GetFont()), 14, "text size: applied at once")
-eq(select(3, label(B):GetFont()), "OUTLINE", "text size: outline kept")
+eq(select(3, label(B):GetFont()), "", "text size: no outline")
+
+-- Font: Friz Quadrata by default, like Blizzard's bar; a drop shadow, no outline.
+local function listOf(world, variable)
+    local items = {}
+    for _, option in ipairs(world.settings[variable].control.options()) do
+        items[#items + 1] = option.value .. "=" .. option.label
+    end
+    return table.concat(items, ", ")
+end
+eq(listOf(B, "DAILYXPBAR_FONT"), "friz=Friz Quadrata (like Blizzard), arialn=Arial Narrow, morpheus=Morpheus, "
+    .. "skurri=Skurri", "font: the choices")
+eq(B.settings.DAILYXPBAR_FONT.control.tooltip, "Font of the text of the bar.", "font: explained")
+local function fontOf(world)
+    local fs = label(world)
+    local file, height, flags = fs:GetFont()
+    return ("%s %s %s, shadow %s (%s)"):format(file, height, flags == "" and "none" or flags,
+        table.concat(fs.shadowColor, " "), table.concat(fs.shadowOffset, " "))
+end
+eq(fontOf(B), "Fonts\\FRIZQT__.TTF 14 none, shadow 0 0 0 1 (1 -1)", "font: Friz Quadrata with a shadow by default")
+barSet(B, "DAILYXPBAR_FONT", "arialn")
+eq(fontOf(B), "Fonts\\ARIALN.TTF 14 none, shadow 0 0 0 1 (1 -1)", "font: Arial Narrow, applied at once")
+barSet(B, "DAILYXPBAR_FONT", "morpheus")
+eq(fontOf(B), "Fonts\\MORPHEUS.TTF 14 none, shadow 0 0 0 1 (1 -1)", "font: Morpheus")
+barSet(B, "DAILYXPBAR_FONT", "skurri")
+eq(fontOf(B), "Fonts\\SKURRI.TTF 14 none, shadow 0 0 0 1 (1 -1)", "font: Skurri")
+barSet(B, "DAILYXPBAR_FONT", "friz")
 
 -- Ticks: none, every 25% or every 5%.
 B.resize(1000)
@@ -1244,17 +1277,21 @@ eq(select(2, label(B2):GetFont()), 14, "bar settings: kept on the next launch")
 color(B2.colors().background, 0.2, 0.4, 0.6, 0, "background opacity: kept on the next launch")
 for _, damaged in ipairs({ { textPercent = "no" }, { textXP = 1 }, { textRemaining = "yes" }, { textOnHover = "yes" }, { fontSize = 40 }, { fontSize = 4 }, { fontSize = 9.5 },
         { fontSize = "12" }, { tickStep = 7 },
-        { backgroundOpacity = 101 }, { backgroundOpacity = -5 }, { backgroundOpacity = 0.5 } }) do
+        { backgroundOpacity = 101 }, { backgroundOpacity = -5 }, { backgroundOpacity = 0.5 },
+        { barHeight = 40 }, { barHeight = 310 }, { font = "comic" } }) do
     local key = next(damaged)
     local B3 = M.newWorld({ savedSettings = damaged })
     B3.login()
     B3.resize(1000)
     local defaults = { textPercent = true, textXP = false, textRemaining = false, textOnHover = false, fontSize = 10,
-                       tickStep = 10, backgroundOpacity = 50 }
+                       tickStep = 10, backgroundOpacity = 50, barHeight = 100, font = "friz" }
     eq(B3.env.DailyXPBarSettings[key], defaults[key], "bar settings: damaged " .. key .. " back to the default")
     eq(B3.text(), "Lvl 23 — 37.3%", "bar settings: damaged " .. key .. ", text by default")
     eq(#B3.ticks(), 9, "bar settings: damaged " .. key .. ", ticks by default")
     color(B3.colors().background, 0, 0, 0, 0.5, "bar settings: damaged " .. key .. ", background by default")
+    eq(B3.bar().height, 17, "bar settings: damaged " .. key .. ", height by default")
+    eq(fontOf(B3), "Fonts\\FRIZQT__.TTF 10 none, shadow 0 0 0 1 (1 -1)",
+        "bar settings: damaged " .. key .. ", font by default")
 end
 
 -- A control the game can't create: the others and the colors remain.
@@ -1262,7 +1299,7 @@ local B4 = M.newWorld()
 B4.env.Settings.CreateDropdown = nil
 B4.login()
 eq(table.concat(B4.panelRows(), " | "):gsub("^# New day[^|]*| ", ""), "# Bar | Text: percentage | Text: XP | Text: XP left | Text only on hover | Text size | "
-    .. "# Colors | XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
+    .. "Height of the bar | # Colors | Text | XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
     "bar settings: lists unavailable, the other settings remain")
 B4.slash("diag")
 contains(lastDiag(B4), "Settings menu (Settings): |cff33ff33OK|r", "bar settings: lists unavailable, diag OK")
@@ -1335,6 +1372,56 @@ labels = {}
 for _, option in ipairs(FB.settings.DAILYXPBAR_TICKS.control.options()) do labels[#labels + 1] = option.label end
 eq(table.concat(labels, ", "), "Aucune, Tous les 25 %, Tous les 10 %, Tous les 5 %", "frFR: ticks")
 eq(FB.settings.DAILYXPBAR_BACKGROUND_OPACITY.control.options.formatter(35), "35 %", "frFR: background opacity")
+eq(listOf(FB, "DAILYXPBAR_FONT"), "friz=Friz Quadrata (comme Blizzard), arialn=Arial Narrow, morpheus=Morpheus, "
+    .. "skurri=Skurri", "frFR: fonts")
+
+-- 28. Height of the bar --------------------------------------------------------------------------
+do
+    local H = M.newWorld()
+    H.login()
+    local slider = H.settings.DAILYXPBAR_BAR_HEIGHT.control
+    eq(slider.kind, "slider", "height: a slider")
+    eq(slider.options.minValue .. "-" .. slider.options.maxValue .. " in " .. slider.options.steps .. " steps",
+        "50-300 in 25 steps", "height: from 50 to 300% by 10")
+    eq(slider.options.formatter and slider.options.formatter(150), "150%", "height: shown as a percentage")
+    eq(slider.tooltip, "Height of the bar, as a percentage of Blizzard's XP bar. A taller bar grows upwards.",
+        "height: explained")
+    local function anchors(world)
+        local parts = {}
+        for _, p in ipairs(world.bar().points) do parts[#parts + 1] = p[1] .. ">" .. p[3] end
+        return table.concat(parts, " ")
+    end
+    eq(H.bar().height, 17, "height: Blizzard's height by default")
+    eq(H.bar().points[1][2], H.container(), "height: on Blizzard's bar")
+    eq(anchors(H), "BOTTOMLEFT>BOTTOMLEFT BOTTOMRIGHT>BOTTOMRIGHT", "height: along the bottom of Blizzard's bar")
+    H.settings.DAILYXPBAR_BAR_HEIGHT:SetValue(200)
+    eq(H.bar().height, 34, "height: applied at once")
+    eq(anchors(H), "BOTTOMLEFT>BOTTOMLEFT BOTTOMRIGHT>BOTTOMRIGHT", "height: grows upwards")
+    -- Blizzard's bar changes height (Edit Mode): followed on the next update.
+    H.container().height = 20
+    xpEvent(H)
+    eq(H.bar().height, 40, "height: follows Blizzard's height")
+    -- Above the secondary container, when both are busy.
+    H.showBars(E.Reputation, E.Honor)
+    eq(H.bar().points[1][2], H.secondary(), "height: above the secondary container")
+    eq(anchors(H), "BOTTOMLEFT>TOPLEFT BOTTOMRIGHT>TOPRIGHT", "height: above, grows upwards")
+    eq(H.bar().height, 34, "height: above, twice the secondary container")
+    -- Kept on the next launch.
+    local H2 = M.newWorld({ savedSettings = M.deepcopy(H.env.DailyXPBarSettings) })
+    H2.login()
+    eq(H2.bar().height, 34, "height: kept on the next launch")
+    -- Without Blizzard's bar: from the default height.
+    local H3 = M.newWorld({ noContainer = true, savedSettings = { barHeight = 150 } })
+    H3.login()
+    eq(H3.bar().height, 21, "height: without Blizzard's bar, 150% of 14")
+    H3.settings.DAILYXPBAR_BAR_HEIGHT:SetValue(50)
+    eq(H3.bar().height, 7, "height: without Blizzard's bar, applied at once")
+    eq(H3.bar().width, 800, "height: without Blizzard's bar, same width")
+    -- French client.
+    local H4 = M.newWorld({ locale = "frFR" })
+    H4.login()
+    eq(H4.settings.DAILYXPBAR_BAR_HEIGHT.control.options.formatter(150), "150 %", "frFR: height")
+end
 
 print(("%d checks passed, %d failed"):format(passed, failed))
 if failed > 0 then error("tests failed") end

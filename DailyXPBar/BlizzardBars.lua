@@ -22,6 +22,7 @@ local containers = {}       -- Blizzard containers found, main one first
 local hiddenContainer       -- container whose content is currently invisible
 local anchoredTo = false    -- container DailyXPBar sits on (nil: fallback position)
 local anchoredAbove = false -- true if DailyXPBar sits above that container
+local anchoredHeight        -- height given to DailyXPBar
 local hiddenElements = {}   -- Blizzard elements made invisible by DailyXPBar
 
 function ns.getBarsEnum()
@@ -111,34 +112,43 @@ local function hideContainerContent(c)
     if c then hideContent(c) end
 end
 
+-- Height of DailyXPBar: that of the container (Blizzard's bar), times the height
+-- setting.
+local function barHeight(target)
+    local height = target and target:GetHeight()
+    if type(height) ~= "number" or ns.isSecret(height) or height <= 0 then
+        height = FALLBACK_HEIGHT
+    end
+    return height * ns.barSetting("barHeight") / 100
+end
+
 -- Puts DailyXPBar on a container (or just above it): it follows the container's
--- position and size, including after a move in Edit Mode.
+-- position and width, including after a move in Edit Mode. Its bottom stays on
+-- the container's bottom (or top): a taller bar grows upwards.
 local function anchorTo(target, above)
-    if anchoredTo == target and anchoredAbove == above then return end
-    anchoredTo, anchoredAbove = target, above
+    local height = barHeight(target)
+    if anchoredTo == target and anchoredAbove == above and anchoredHeight == height then return end
+    anchoredTo, anchoredAbove, anchoredHeight = target, above, height
     bar:ClearAllPoints()
     if target then
-        if above then
-            bar:SetPoint("BOTTOMLEFT", target, "TOPLEFT")
-            bar:SetPoint("BOTTOMRIGHT", target, "TOPRIGHT")
-            local height = target:GetHeight()
-            if type(height) ~= "number" or ns.isSecret(height) or height <= 0 then
-                height = FALLBACK_HEIGHT
-            end
-            bar:SetHeight(height)
-        else
-            bar:SetPoint("TOPLEFT", target, "TOPLEFT")
-            bar:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT")
-        end
+        local edge = above and "TOP" or "BOTTOM"
+        bar:SetPoint("BOTTOMLEFT", target, edge .. "LEFT")
+        bar:SetPoint("BOTTOMRIGHT", target, edge .. "RIGHT")
+        bar:SetHeight(height)
         local level = target:GetFrameLevel()
         if type(level) ~= "number" or ns.isSecret(level) then level = 5 end
         -- Above the container, to receive mouse hover.
         ns.setFrameLevels(level + 20)
     else
         bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 2)
-        bar:SetSize(FALLBACK_WIDTH, FALLBACK_HEIGHT)
+        bar:SetSize(FALLBACK_WIDTH, height)
         ns.setFrameLevels(20)
     end
+end
+
+-- The height setting changed: applied at once.
+function ns.applyBarHeight()
+    anchorTo(anchoredTo, anchoredAbove)
 end
 
 -- Places DailyXPBar and hides Blizzard's XP bar (showOurs), or gives Blizzard's

@@ -33,7 +33,8 @@ local function addBarControl(S, category, entry)
     local varType = type(entry.default)
     pcall(function()
         local setting = S.RegisterAddOnSetting(category, entry.variable, entry.key, ns.settings,
-            (S.VarType and S.VarType[varType == "boolean" and "Boolean" or "Number"]) or varType,
+            (S.VarType and S.VarType[varType == "boolean" and "Boolean" or varType == "number" and "Number"
+                or "String"]) or varType,
             entry.name, entry.default)
         setting:SetValueChangedCallback(ns.refreshBar)
         if entry.values then

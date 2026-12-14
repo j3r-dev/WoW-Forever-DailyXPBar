@@ -18,6 +18,8 @@ local SHADE_ALPHA   = 0.3
 -- transparency (alpha), except the background, whose opacity is a setting of the
 -- bar (opacity: its key).
 ns.COLOR_SETTINGS = {
+    { key = "colorText", variable = "DAILYXPBAR_COLOR_TEXT", default = "ffffffff", alpha = 1,
+      name = L.COLOR_TEXT, tooltip = L.COLOR_TEXT_TOOLTIP },
     { key = "colorBefore", variable = "DAILYXPBAR_COLOR_BEFORE", default = "ff94008c", alpha = 1,
       name = L.COLOR_BEFORE, tooltip = L.COLOR_BEFORE_TOOLTIP },
     { key = "colorToday", variable = "DAILYXPBAR_COLOR_TODAY", default = "ff1acc4d", alpha = 1,
@@ -43,10 +45,15 @@ ns.BAR_SETTINGS = {
       name = L.OPTIONS_TEXT_ON_HOVER, tooltip = L.OPTIONS_TEXT_ON_HOVER_TOOLTIP },
     { key = "fontSize", variable = "DAILYXPBAR_FONT_SIZE", default = 10, min = 8, max = 16,
       name = L.OPTIONS_FONT_SIZE, tooltip = L.OPTIONS_FONT_SIZE_TOOLTIP },
+    { key = "font", variable = "DAILYXPBAR_FONT", default = "friz", values = { "friz", "arialn", "morpheus", "skurri" },
+      labels = { friz = L.FONT_FRIZ, arialn = L.FONT_ARIALN, morpheus = L.FONT_MORPHEUS, skurri = L.FONT_SKURRI },
+      name = L.OPTIONS_FONT, tooltip = L.OPTIONS_FONT_TOOLTIP },
     { key = "tickStep", variable = "DAILYXPBAR_TICKS", default = 10, values = { 0, 25, 10, 5 },
       labels = { [0] = L.TICKS_NONE, [25] = L.TICKS_EVERY:format(25), [10] = L.TICKS_EVERY:format(10),
                  [5] = L.TICKS_EVERY:format(5) },
       name = L.OPTIONS_TICKS, tooltip = L.OPTIONS_TICKS_TOOLTIP },
+    { key = "barHeight", variable = "DAILYXPBAR_BAR_HEIGHT", default = 100, min = 50, max = 300, step = 10,
+      percent = true, name = L.OPTIONS_BAR_HEIGHT, tooltip = L.OPTIONS_BAR_HEIGHT_TOOLTIP },
     { key = "backgroundOpacity", variable = "DAILYXPBAR_BACKGROUND_OPACITY", default = 50, min = 0, max = 100,
       step = 5, percent = true, underColors = true,
       name = L.OPTIONS_BACKGROUND_OPACITY, tooltip = L.OPTIONS_BACKGROUND_OPACITY_TOOLTIP },
@@ -67,7 +74,7 @@ function ns.isValidBarSetting(entry, value)
 end
 
 -- Current value of a setting of the bar; the default if missing or damaged.
-local function barSetting(key)
+function ns.barSetting(key)
     for _, entry in ipairs(ns.BAR_SETTINGS) do
         if entry.key == key then
             local value = ns.settings and ns.settings[key]
@@ -76,6 +83,7 @@ local function barSetting(key)
         end
     end
 end
+local barSetting = ns.barSetting
 
 ---------------------------------------------------------------------------
 -- Texts
@@ -215,6 +223,12 @@ local restedFill = createFill()
 local todayFill  = createFill()
 local beforeFill = createFill()
 
+-- Text and ticks, above everything else.
+local overlay = CreateFrame("Frame", nil, bar)
+overlay:SetAllPoints()
+local label = overlay:CreateFontString(nil, "OVERLAY")
+label:SetPoint("CENTER")
+
 -- "ff94008c" -> 0.58, 0, 0.55; nil if the value is not in the AARRGGBB format.
 function ns.parseHexColor(hex)
     if type(hex) ~= "string" or not hex:match("^%x%x%x%x%x%x%x%x$") then return nil end
@@ -229,6 +243,7 @@ local function colorOf(entry)
 end
 
 local COLOR_TARGETS = {
+    colorText       = function(...) label:SetTextColor(...) end,
     colorBefore     = function(...) beforeFill:SetStatusBarColor(...) end,
     colorToday      = function(...) todayFill:SetStatusBarColor(...) end,
     colorRested     = function(...) restedFill:SetStatusBarColor(...) end,
@@ -242,12 +257,6 @@ function ns.applyColors()
 end
 ns.applyColors()
 
--- Text and ticks, above everything else.
-local overlay = CreateFrame("Frame", nil, bar)
-overlay:SetAllPoints()
-local label = overlay:CreateFontString(nil, "OVERLAY")
-label:SetTextColor(1, 1, 1)
-label:SetPoint("CENTER")
 
 -- Decoration, between the fills and the text: relief over all the zones, a thin
 -- border, and the spark at the end of the current XP.
@@ -383,12 +392,24 @@ local function updateLabelShown()
     label:SetShown(bar.hovered or not barSetting("textOnHover"))
 end
 
--- Font size and ticks, from the settings.
+-- Fonts of the game: Friz Quadrata (the standard font, like Blizzard's XP bar),
+-- Arial Narrow (for numbers), Morpheus (quest titles, mail) and Skurri (damage).
+local FONT_FILES = {
+    friz = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",
+    arialn = "Fonts\\ARIALN.TTF",
+    morpheus = "Fonts\\MORPHEUS.TTF",
+    skurri = "Fonts\\SKURRI.TTF",
+}
+
+-- Font, size and ticks, from the settings. The text has a drop shadow rather than
+-- an outline, which looks jagged at small sizes.
 function ns.applyBarStyle()
-    label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", barSetting("fontSize"), "OUTLINE")
+    label:SetFont(FONT_FILES[barSetting("font")], barSetting("fontSize"), "")
     if not label:GetFont() then
         label:SetFontObject(GameFontHighlightSmall)
     end
+    label:SetShadowColor(0, 0, 0, 1)
+    label:SetShadowOffset(1, -1)
     updateLabelShown()
     layoutBar()
 end
@@ -398,6 +419,7 @@ ns.applyBarStyle()
 function ns.refreshBar()
     ns.applyColors()
     ns.applyBarStyle()
+    ns.applyBarHeight()
     if bar:IsShown() then ns.render(ns.readState()) end
 end
 

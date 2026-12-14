@@ -9,9 +9,9 @@ An addon for **World of Warcraft: Forever** that replaces the default experience
 - shows the available **rested XP**, and while you rest, the time until it is full;
 - gives your **XP pace** over the last 30 minutes of play, and the time left to the next level at that pace;
 - tells you **how long each level took** when you reach the next one;
-- can be **adjusted**: what the text shows and its size, text only on hover, ticks.
+- can be **adjusted**: what the text shows, its size, font and color, text only on hover, ticks, height, colors.
 
-Current version: **1.5.0**. Available in English and French (used automatically on a French client).
+Current version: **1.6.0**. Available in English and French (used automatically on a French client).
 
 ---
 
@@ -133,12 +133,15 @@ Under **Bar**:
 | Text: XP left | shows the XP left to the next level (`13,175 XP left`) | unchecked |
 | Text only on hover | hides the text until the mouse is over the bar | unchecked |
 | Text size | from 8 to 16 | 10 |
+| Font | Friz Quadrata (like Blizzard's bar), Arial Narrow, Morpheus or Skurri | Friz Quadrata |
 | Ticks | none, every 25%, every 10% or every 5% | every 10% |
+| Height of the bar | from 50% to 300% of Blizzard's XP bar, by 10%. A taller bar grows upwards, from the bottom of Blizzard's bar. | 100% |
 
-Under **Colors**, you choose the color of each zone of the bar:
+Under **Colors**, you choose the color of the text and of each zone of the bar:
 
 | Setting | Default color | Transparency |
 |---|---|---|
+| Text | white | opaque |
 | XP before today | purple | opaque |
 | XP gained today | green | opaque |
 | Rested XP | blue | translucent (45%) |
@@ -181,7 +184,7 @@ Reference code: `Blizzard_StatusTrackingBar`, `forever` branch of the public [Ge
 
 - **Two containers**: Blizzard spreads its bars (XP, reputation, honor...) over `MainStatusTrackingBarContainer` and `SecondaryStatusTrackingBarContainer`. Each container has its own bar of each type, a frame and dividers; its `shownBarIndex` field tells which bar is shown.
 - **In Forever, XP has the lowest priority**: when a reputation is tracked, it takes the main container (on top), and XP moves to the secondary one (just above the action bar).
-- **Placement**: DailyXPBar is anchored to the corners of the container showing XP, whose content is made invisible. It therefore follows its position, including after a move in Edit Mode.
+- **Placement**: DailyXPBar is anchored to the bottom corners of the container showing XP, whose content is made invisible. It therefore follows its position and width, including after a move in Edit Mode. Its height is the container's, times the **Height of the bar** setting, read again on every update: a taller bar grows upwards.
   - If no container shows XP (transition, or XP left out by Blizzard), DailyXPBar goes on an empty container without hiding anything.
   - If both containers are busy, it sits just above the secondary one.
 - **Edit Mode**: DailyXPBar hides itself and Blizzard's bars come back, so that they can be moved.
@@ -236,8 +239,11 @@ DailyXPBarSettings = {
   textRemaining     = false,      -- text: XP left
   textOnHover       = false,      -- text only on hover
   fontSize          = 10,         -- text size, 8 to 16
+  font              = "friz",     -- font: "friz" (Friz Quadrata), "arialn" (Arial Narrow), "morpheus", "skurri"
   tickStep          = 10,         -- a tick every 5, 10 or 25%; 0: no ticks
+  barHeight         = 100,        -- height, 50 to 300% of Blizzard's XP bar
   backgroundOpacity = 50,         -- opacity of the background, 0 to 100%
+  colorText         = "ffffffff", -- text (white)
   colorBefore       = "ff94008c", -- XP before today (purple)
   colorToday        = "ff1acc4d", -- XP gained today (green)
   colorRested       = "ff0063e0", -- rested XP (blue)
@@ -290,6 +296,7 @@ Notation: `xp = UnitXP("player")`, `max = UnitXPMax("player")`, `lvl = UnitLevel
   - **Relief**: two vertical gradients (`SetGradient`), each covering half of the bar: white from 0 to 15% opacity towards the top, black from 30 to 0% opacity towards the bottom. Without `CreateColor`, or if `SetGradient` fails, there is no relief.
   - **Border**: four black lines at 80% opacity along the inside edges, as thick as the ticks.
   - **Spark**: the cast bar's spark (`Interface\CastingBar\UI-CastingBar-Spark`, `ADD` blending), 12 wide and twice as tall as the bar, centered on the end of the current XP. It is hidden at 0% and at 100%.
+  - **Text**: a black drop shadow (offset 1, −1) rather than an outline, which looks jagged at small sizes. Friz Quadrata is the game's standard font (`STANDARD_TEXT_FONT`), Arial Narrow its font for numbers (`Fonts\ARIALN.TTF`), Morpheus that of quest titles and mail (`Fonts\MORPHEUS.TTF`), Skurri that of damage numbers (`Fonts\SKURRI.TTF`). If the game can't load the font, the text falls back to `GameFontHighlightSmall`.
 
 ### Events
 
@@ -340,7 +347,7 @@ The files share the addon table (`local ADDON_NAME, ns = ...`) and only create t
 
 **Translations**: every displayed string is in `Locales/enUS.lua`. A translation is a file that only applies on its client language (`GetLocale()`) and replaces the strings it defines; missing strings stay in English. Add the file to `DailyXPBar.toc` after `enUS.lua`.
 
-**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, settings of the bar (parts of the text, text on hover, text size, ticks, background opacity, invalid values), look of the bar (relief, border, spark), French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
+**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, settings of the bar (parts of the text, text on hover, text size, font, ticks, height, background opacity, invalid values), look of the bar (relief, border, spark), French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
 
 Install Lua 5.1 with `sudo apt install lua5.1`, then run them from the repository root:
 
@@ -375,6 +382,7 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 - [ ] Online during the reset (05:00): the green zone starts again from zero, without a logout. At the first login after the reset, it does.
 - [ ] Max level: `/dump UnitXP("player"), UnitXPMax("player"), IsPlayerAtEffectiveMaxLevel(), GetMaxLevelForPlayerExpansion()` on a max-level character gives `true` for the third value, or the character's level for the fourth one.
 - [ ] Max level reached: the bar goes away, Blizzard's bars come back, and the chat says DailyXPBar is inactive.
+- [ ] Height of the bar: taller, it grows upwards; the text, the ticks, the border and the spark follow, and it still follows Blizzard's bar when moved in Edit Mode.
 
 ---
 
@@ -382,7 +390,7 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 
 - **XP of completed quests on the bar**: a fourth zone (yellow, for instance) showing the XP of the quests completed but not turned in yet: "if I turn everything in, I reach 78%". To check first: whether Forever gives the reward XP of the quests in the log.
 - **History of the last 7 days**: XP gained, levels and play time of each day, with a command or in the tooltip ("Yesterday: +1.2 levels in 2 h 10 min").
-- **Size, position and transparency** of the bar, and **text color**.
+- **Width and position** of the bar, apart from Blizzard's bar.
 - **Reputation at the max level**: follow the reputation gained today instead of going to sleep. A big change: Blizzard's reputation bar has to be integrated.
 - **LibDataBroker feed**: the pace or today's XP in Titan Panel, ChocolateBar and similar addons.
 - **More languages** (German, Spanish...), to be reviewed by native players.

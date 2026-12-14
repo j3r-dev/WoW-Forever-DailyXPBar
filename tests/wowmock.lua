@@ -256,7 +256,9 @@ function M.newWorld(opts)
         function fs:SetFont(path, size, flags) self.font = path; self.size = size; self.flags = flags end
         function fs:GetFont() return self.font, self.size, self.flags end
         function fs:SetFontObject(o) self.fontObject = o end
-        fs.SetTextColor = function() end
+        function fs:SetShadowColor(r, g, b, a) self.shadowColor = { r, g, b, a } end
+        function fs:SetShadowOffset(x, y) self.shadowOffset = { x, y } end
+        function fs:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
         fs.SetPoint = function() end
         function fs:SetText(t) self.text = t end
         function fs:GetText() return self.text end
@@ -510,7 +512,8 @@ function M.newWorld(opts)
     function W.colors()
         local bar = env.DailyXPBarFrame
         return { rested = bar.children[1].color, today = bar.children[2].color,
-                 before = bar.children[3].color, background = bar.regions[1].color }
+                 before = bar.children[3].color, background = bar.regions[1].color,
+                 text = bar.children[4].fontStrings[1].textColor }
     end
     function W.fills() -- rested, today, before today
         local c = env.DailyXPBarFrame.children

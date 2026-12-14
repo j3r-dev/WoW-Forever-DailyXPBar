@@ -2,6 +2,21 @@
 
 Changes of each version of DailyXPBar, newest first. Each section is also the changelog of the version on GitHub and CurseForge.
 
+## 1.6.0
+
+### New settings of the bar
+
+In the **Bar** section of the settings:
+
+- **Height of the bar**: from 50% to 300% of Blizzard's XP bar, 100% by default. A taller bar grows upwards, from the bottom of Blizzard's bar.
+- **Font**: Friz Quadrata, like Blizzard's bar, Arial Narrow, sharper at small sizes, Morpheus or Skurri.
+
+Under **Colors**, the new **Text** setting chooses the color of the text, white by default.
+
+### Sharper text
+
+The text of the bar has a soft drop shadow instead of a black outline, which looked jagged at small sizes.
+
 ## 1.5.0
 
 ### New: settings of the bar
