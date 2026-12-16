@@ -7,6 +7,7 @@
 --   Pace.lua          XP pace over the last 30 minutes of play
 --   LevelTime.lua     play time of each level, in the chat when a level is reached
 --   Rest.lua          rested XP: time until full
+--   Quests.lua        XP of the quests to turn in
 --   Bar.lua           DailyXPBar's own bar: fills, ticks, colors, text, tooltip
 --   BlizzardBars.lua  placement over Blizzard's status bars, Edit Mode
 --   Options.lua       settings panel (Options > AddOns > DailyXPBar)

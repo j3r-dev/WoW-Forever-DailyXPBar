@@ -15,7 +15,8 @@ files["DailyXPBar/"] = {
         "CreateFrame", "date", "time", "GetTime", "GetLocale", "hooksecurefunc", "issecretvalue",
         "UnitXP", "UnitXPMax", "UnitLevel", "UnitIsAFK", "GetXPExhaustion", "IsResting",
         "IsXPUserDisabled", "IsPlayerAtEffectiveMaxLevel", "GetMaxLevelForPlayerExpansion",
-        "GetAddOnMetadata", "C_AddOns", "C_DateAndTime", "C_Timer", "C_Traits",
+        "GetAddOnMetadata", "C_AddOns", "C_DateAndTime", "C_Timer", "C_Traits", "C_QuestLog",
+        "GetQuestLogRewardXP",
         -- Interface
         "UIParent", "GameTooltip", "GameFontHighlightSmall", "STANDARD_TEXT_FONT", "PixelUtil",
         "EventRegistry", "EditModeManagerFrame", "StatusTrackingBarInfo",

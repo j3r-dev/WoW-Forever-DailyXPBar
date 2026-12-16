@@ -1430,5 +1430,69 @@ do
     eq(H4.settings.DAILYXPBAR_BAR_HEIGHT.control.options.formatter(150), "150 %", "frFR: height")
 end
 
+-- 29. Quests to turn in: their XP in the tooltip ---------------------------------------------
+do
+    local QL = M.newWorld()
+    QL.login()
+    local function questBlock(world)
+        local lines = {}
+        for _, line in ipairs(world.hover()) do
+            if line:find("^Quests to turn in") or line:find("^Quêtes à rendre") then
+                lines[#lines + 1] = line
+            end
+        end
+        return table.concat(lines, "\n")
+    end
+    local QUESTS_DIAG = "Quests to turn in (C_QuestLog, GetQuestLogRewardXP): "
+    eq(questBlock(QL), "", "quests: no block without quests to turn in")
+    local done = { questID = 3, ready = true, xp = 2800 }
+    local notDone = { questID = 2, ready = false, xp = 4900 }
+    QL.quests = {
+        { isHeader = true },
+        { questID = 1, ready = true, xp = 500 },
+        notDone,
+        done,
+        { questID = 4, ready = true, xp = 0 },
+    }
+    eq(table.concat(QL.hover(), "\n", 1, 6), table.concat({
+        "Level 23 | 37.3%",
+        "XP | 9,325 / 25,000",
+        "Left to level 24 | 15,675 XP",
+        " ",
+        "Quests to turn in (2) | 3,300 XP",
+        " ",
+    }, "\n"), "quests: a block after the level, only ready quests giving XP")
+    local getInfo = QL.env.C_QuestLog.GetInfo
+    QL.env.C_QuestLog.GetInfo = function(i)
+        if i == 2 then error("unreadable entry") end
+        return getInfo(i)
+    end
+    eq(questBlock(QL), "Quests to turn in (1) | 2,800 XP", "quests: unreadable entry left out")
+    QL.env.C_QuestLog.GetInfo = getInfo
+    done.xp = M.SECRET
+    eq(questBlock(QL), "Quests to turn in (1) | 500 XP", "quests: secret reward left out")
+    QL.slash("diag")
+    contains(lastDiag(QL), QUESTS_DIAG .. "|cff33ff33OK|r (1 giving XP, 500 XP)", "quests: diag")
+    -- Quest log without the reward XP function: no block, the problem in the diag.
+    QL.env.GetQuestLogRewardXP = nil
+    eq(questBlock(QL), "", "quests: no reward XP function, no block")
+    QL.slash("diag")
+    contains(lastDiag(QL), QUESTS_DIAG .. "|cffff3333PROBLEM|r (function missing)", "quests: no reward XP function, diag")
+    -- Without the quest API: no block, the problem in the diag.
+    local QN = M.newWorld({ noQuestApi = true })
+    QN.login()
+    eq(questBlock(QN), "", "quests: no API, no block")
+    QN.slash("diag")
+    contains(lastDiag(QN), QUESTS_DIAG .. "|cffff3333PROBLEM|r (function missing)", "quests: no API, diag")
+    QN.env.GetQuestLogRewardXP = function() return 100 end
+    QN.slash("diag")
+    contains(lastDiag(QN), QUESTS_DIAG .. "|cffff3333PROBLEM|r (function missing)", "quests: no quest log, diag")
+    -- French client.
+    local QF = M.newWorld({ locale = "frFR" })
+    QF.login()
+    QF.quests = { { questID = 1, ready = true, xp = 30000 } }
+    eq(questBlock(QF), "Quêtes à rendre (1) | 30 000 XP", "frFR: quests")
+end
+
 print(("%d checks passed, %d failed"):format(passed, failed))
 if failed > 0 then error("tests failed") end

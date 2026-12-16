@@ -17,6 +17,7 @@ local SECRET = setmetatable({}, {
     __div = function() error("arithmetic on a secret value") end,
     __concat = function() error("concatenating a secret value") end,
 })
+M.SECRET = SECRET
 
 local function deepcopy(t)
     if type(t) ~= "table" then return t end
@@ -153,6 +154,28 @@ function M.newWorld(opts)
         }
     end
     env.GetMaxLevelForPlayerExpansion = function() return W.state.maxLevel end
+    -- Quest log: W.quests, in the order of the log. A quest is
+    -- { questID, ready = true/false, xp = reward }, a header { isHeader = true }.
+    W.quests = {}
+    if not opts.noQuestApi then
+        local function quest(questID)
+            for _, q in ipairs(W.quests) do
+                if q.questID == questID then return q end
+            end
+        end
+        env.C_QuestLog = {
+            GetNumQuestLogEntries = function() return #W.quests end,
+            GetInfo = function(i)
+                local q = W.quests[i]
+                return q and { questID = q.questID, isHeader = q.isHeader or false, title = "Quest" }
+            end,
+            ReadyForTurnIn = function(questID) return quest(questID).ready end,
+        }
+        env.GetQuestLogRewardXP = function(questID)
+            local xp = quest(questID).xp
+            return xp, xp
+        end
+    end
 
     -- Frames -----------------------------------------------------------------
     local Frame = {}

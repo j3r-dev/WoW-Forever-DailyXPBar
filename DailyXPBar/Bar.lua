@@ -142,9 +142,9 @@ local function addGap(tooltip)
     tooltip:AddLine(" ")
 end
 
--- Blocks: the level, today, the pace (after 5 minutes of play), rested XP (with
--- the time until full while resting). No title: the first line, in the
--- tooltip's larger font, is the level.
+-- Blocks: the level, the quests to turn in (if any), today, the pace (after 5
+-- minutes of play), rested XP (with the time until full while resting). No
+-- title: the first line, in the tooltip's larger font, is the level.
 local function fillTooltip(tooltip, s)
     local db, fmtInt = ns.db, ns.fmtInt
     if not s.valid or not ns.hasSnapshot() then
@@ -156,6 +156,12 @@ local function fillTooltip(tooltip, s)
     addPair(tooltip, L.TT_LEVEL:format(s.level), ns.fmtPercent(s.xp, s.max))
     addPair(tooltip, L.TT_XP, fmtInt(s.xp) .. " / " .. fmtInt(s.max))
     addPair(tooltip, L.TT_REMAINING:format(s.level + 1), L.TT_XP_AMOUNT:format(fmtInt(s.max - s.xp)))
+
+    local quests, questXP = ns.readQuestsToTurnIn()
+    if quests and quests > 0 then
+        addGap(tooltip)
+        addPair(tooltip, L.TT_QUESTS:format(quests), L.TT_XP_AMOUNT:format(fmtInt(questXP)))
+    end
 
     addGap(tooltip)
     addPair(tooltip, L.TT_GAINED, L.TT_XP_AMOUNT:format(fmtInt(db.gainedXP or 0)), GREEN)

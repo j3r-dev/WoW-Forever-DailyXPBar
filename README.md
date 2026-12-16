@@ -7,11 +7,12 @@ An addon for **World of Warcraft: Forever** that replaces the default experience
 - shows your **progress through the level** as a percentage;
 - colors the **XP gained today** differently;
 - shows the available **rested XP**, and while you rest, the time until it is full;
+- adds up the XP of the **quests ready to turn in**;
 - gives your **XP pace** over the last 30 minutes of play, and the time left to the next level at that pace;
 - tells you **how long each level took** when you reach the next one;
 - can be **adjusted**: what the text shows, its size, font and color, text only on hover, ticks, height, colors.
 
-Current version: **1.6.0**. Available in English and French (used automatically on a French client).
+Current version: **1.7.0**. Available in English and French (used automatically on a French client).
 
 ---
 
@@ -73,12 +74,14 @@ Today's XP and rested XP read as percentages when the percentage is checked, in 
 | XP only | `Lvl 23 — 11,825 / 25,000 (+3,025 today) · rested 6,250` |
 | None | `Lvl 23 (+3,025 today) · rested 6,250` |
 
-**Tooltip on hover**: a label on the left and its value on the right, in blocks: the level, today, the pace, rested XP (with the time until full while resting). The level line comes first, in the larger font WoW gives the first line of a tooltip.
+**Tooltip on hover**: a label on the left and its value on the right, in blocks: the level, the quests to turn in, today, the pace, rested XP (with the time until full while resting). The level line comes first, in the larger font WoW gives the first line of a tooltip.
 
 ```
 Level 24                          23.4%
 XP                       5,850 / 25,000
 Left to level 25              19,150 XP
+
+Quests to turn in (2)          3,300 XP
 
 Gained today                  14,210 XP
 Start of day                   level 23
@@ -93,13 +96,15 @@ You are resting.
 Right-click: settings
 ```
 
-Labels are in gold and values in white, like Blizzard's tooltips; today's XP is in green and rested XP in blue, like the bar's default colors. The pace block only shows after 5 minutes of play.
+Labels are in gold and values in white, like Blizzard's tooltips; today's XP is in green and rested XP in blue, like the bar's default colors. The quests block only shows when a quest ready to turn in gives XP, and the pace block after 5 minutes of play.
 
 **The day** starts at the **daily server reset**, at the time given by the game. For European realms, that is 05:00 Paris time in winter and 06:00 in summer. The settings and `/dxp` show when the next day starts. The starting point is the character's state at the first login after the reset, or at the reset if the character is online. It is saved per character and kept across `/reload` and logouts. If the game doesn't provide the reset time, the day starts at midnight (computer time).
 
 **The pace** is the XP gained over the **last 30 minutes of play**, as XP per hour. It counts all XP: monsters, quests, exploration. Only play time counts: time AFK, offline, or while XP is disabled is left out, so the 30 minutes can span a `/reload` or two sessions. The tooltip shows it after 5 minutes of play; before 30 minutes, it is measured over the play time so far (`Pace (last 12 min)`). With no XP over those minutes, it reads `no XP` and there is no estimate. The estimate assumes the same pace until the next level: turning in several quests at once makes the pace jump, then drop 30 minutes later.
 
 **Rested XP**: while you rest (inn or capital city), the tooltip shows the time until rested XP is full, then `Fully rested.` once it is. You gain **5% of the level per 8 hours** of rest, up to **150% of the level**. The **Well Rested** perk of the Legacy tree increases both by 4% per rank: 5.6% per 8 hours, up to 168%, at rank 3. DailyXPBar reads the rank in game, and `/dxp diag` shows it. Durations of a day or more read in days and hours (`8 d 8 h`).
+
+**Quests to turn in**: the tooltip adds up the reward XP of the quests of your log that are complete but not turned in yet, the XP the quest log shows. Quests without XP are left out of the count. The bar itself doesn't show this XP.
 
 **Time per level**: when you reach a level, the chat tells how long you played since the previous one, for example `level 24 reached in 1 h 52 min of play time.` Like for the pace, time AFK, offline, or while XP is disabled is left out. Only levels timed from start to finish are announced: after installing DailyXPBar, the first message comes at the second level you reach.
 
@@ -162,6 +167,7 @@ Every change applies at once. The **Defaults** button of the settings restores t
 - **XP, rested, level**: the values are readable, that is, not hidden by Midnight's "secret values" restrictions, which also apply in Forever.
 - **Max level, XP disabled and AFK**: the matching functions exist. Without the AFK one, the time AFK counts as play time in the pace.
 - **Rest**: the rank of the Well Rested perk is readable; the line also gives the speed and the maximum of rested XP used for the time until fully rested. Otherwise, the values without the perk are used. An account without a Legacy tree yet counts as rank 0.
+- **Quests to turn in**: the quest log and the reward XP of its quests are readable (`C_QuestLog`, `GetQuestLogRewardXP`). The line gives how many quests ready to turn in give XP, and their total. Otherwise, the tooltip has no quests block.
 - **Settings menu**: it is registered in the game's settings. Otherwise, the default settings and colors are used.
 - **Day start**: the time of the next daily reset is known (`C_DateAndTime.GetSecondsUntilDailyReset`). Otherwise, midnight is used.
 - **Blizzard bar**: Blizzard's bar is found, and the check tells which container shows XP.
@@ -227,6 +233,12 @@ At the max level, DailyXPBar goes to sleep until the end of the session: it unre
 - **Speed and maximum**: 5% of the level per 8 hours and 150% of the level, both multiplied by `1 + 0.04 × rank` of the Well Rested perk. The speed was checked in game at rank 3: 2,994 XP gained in about 3 h 10 min offline at level 48 (135,100 XP), that is 5.6% per 8 hours.
 - **Rank of the perk**: `C_Traits.GetNodeInfo(configID, 110301).currentRank`, where `configID` is `C_Traits.GetConfigIDByTreeID(1188)` (Adventure tree; the spell of the perk is 1225478). It is read each time the tooltip shows, so a change of rank applies at once. Without a `configID`, the account has no Legacy tree yet: rank 0.
 - **Pitfall**: at `PLAYER_LOGOUT`, the character has already left the world (`PLAYER_LEAVING_WORLD`). A first version read rested XP there to measure the speed, and never saved anything.
+
+### Quests to turn in
+
+- **Quests**: the entries of the log (`C_QuestLog.GetNumQuestLogEntries`, `C_QuestLog.GetInfo`). A quest counts if `C_QuestLog.ReadyForTurnIn(questID)` is true and `GetQuestLogRewardXP(questID)` gives more than 0 XP. A header of the log has no quest ID: `ReadyForTurnIn` fails on it, and it is left out, like any entry that can't be read.
+- **XP**: the first value of `GetQuestLogRewardXP`, the total XP of the reward, which the quest log shows. Checked in game: it equals the second value, the base XP.
+- The log is read each time the tooltip shows, and when it is refreshed while the mouse stays over the bar. No data is saved.
 
 ### Saved data
 
@@ -333,6 +345,7 @@ WoW-Forever-DailyXPBar/
 │   ├── Pace.lua              ← XP pace over the last 30 minutes of play
 │   ├── LevelTime.lua         ← play time of each level, in the chat
 │   ├── Rest.lua              ← rested XP: time until full
+│   ├── Quests.lua            ← XP of the quests to turn in
 │   ├── Bar.lua               ← the bar: fills, look, ticks, settings, text, tooltip
 │   ├── BlizzardBars.lua      ← placement over Blizzard's bars, Edit Mode
 │   ├── Options.lua           ← settings panel
@@ -347,7 +360,7 @@ The files share the addon table (`local ADDON_NAME, ns = ...`) and only create t
 
 **Translations**: every displayed string is in `Locales/enUS.lua`. A translation is a file that only applies on its client language (`GetLocale()`) and replaces the strings it defines; missing strings stay in English. Add the file to `DailyXPBar.toc` after `enUS.lua`.
 
-**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, settings of the bar (parts of the text, text on hover, text size, font, ticks, height, background opacity, invalid values), look of the bar (relief, border, spark), French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
+**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), quests to turn in (unreadable reward or entry, missing functions), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, settings of the bar (parts of the text, text on hover, text size, font, ticks, height, background opacity, invalid values), look of the bar (relief, border, spark), French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
 
 Install Lua 5.1 with `sudo apt install lua5.1`, then run them from the repository root:
 
@@ -383,12 +396,13 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 - [ ] Max level: `/dump UnitXP("player"), UnitXPMax("player"), IsPlayerAtEffectiveMaxLevel(), GetMaxLevelForPlayerExpansion()` on a max-level character gives `true` for the third value, or the character's level for the fourth one.
 - [ ] Max level reached: the bar goes away, Blizzard's bars come back, and the chat says DailyXPBar is inactive.
 - [ ] Height of the bar: taller, it grows upwards; the text, the ticks, the border and the spark follow.
+- [ ] Quests to turn in: turning them in gives the XP of the tooltip.
 
 ---
 
 ## Ideas
 
-- **XP of completed quests on the bar**: a fourth zone (yellow, for instance) showing the XP of the quests completed but not turned in yet: "if I turn everything in, I reach 78%". To check first: whether Forever gives the reward XP of the quests in the log.
+- **XP of completed quests on the bar**: a fourth zone (yellow, for instance) showing the XP of the quests ready to turn in, which the tooltip already gives: "if I turn everything in, I reach 78%".
 - **History of the last 7 days**: XP gained, levels and play time of each day, with a command or in the tooltip ("Yesterday: +1.2 levels in 2 h 10 min").
 - **Width and position** of the bar, apart from Blizzard's bar.
 - **Reputation at the max level**: follow the reputation gained today instead of going to sleep. A big change: Blizzard's reputation bar has to be integrated.

@@ -2,6 +2,20 @@
 
 Changes of each version of DailyXPBar, newest first. Each section is also the changelog of the version on GitHub and CurseForge.
 
+## 1.7.0
+
+### New: quests to turn in
+
+The tooltip of the bar adds up the XP of the quests of your log that are complete but not turned in yet:
+
+    Quests to turn in (2)          3,300 XP
+
+The line only shows when a quest ready to turn in gives XP. The bar itself doesn't change.
+
+`/dxp diag` checks that the game gives the reward XP of the quests.
+
+**After updating, restart the game**: a `/reload` isn't enough for this version.
+
 ## 1.6.0
 
 ### New settings of the bar

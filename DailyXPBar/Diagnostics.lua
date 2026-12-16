@@ -124,6 +124,9 @@ function ns.runDiagnostics()
         L.PERCENT:format(ns.fmtDecimal(restRate * 8 * 100)),
         L.PERCENT:format(ns.fmtDecimal(restCap * 100))))
 
+    local quests, questXP, questErr = ns.readQuestsToTurnIn()
+    add(L.DIAG_QUESTS, quests ~= nil, quests and L.DIAG_QUESTS_DETAIL:format(quests, fmtInt(questXP)) or questErr)
+
     local mainName = ns.CONTAINER_NAMES[1]
     add(L.DIAG_BLIZZARD_BAR:format(mainName), _G[mainName] ~= nil,
         _G[mainName] and L.FOUND or L.NOT_FOUND)
