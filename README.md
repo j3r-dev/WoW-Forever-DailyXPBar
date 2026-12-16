@@ -326,11 +326,12 @@ WoW-Forever-DailyXPBar/
 ├── .luacheckrc               ← Luacheck configuration (static analysis)
 ├── .github/
 │   ├── workflows/
-│   │   └── build.yml         ← CI: Luacheck, tests, zip, GitHub release
+│   │   └── build.yml         ← CI: Luacheck, tests, zip, GitHub release, CurseForge
 │   └── luacheck-matcher.json ← Luacheck warnings as annotations of the CI
 ├── scripts/
 │   ├── package.sh            ← builds the addon zip in dist/
-│   └── changelog.sh          ← prints a version's section of CHANGELOG.md
+│   ├── changelog.sh          ← prints a version's section of CHANGELOG.md
+│   └── curseforge.sh         ← uploads the zip to CurseForge
 ├── media/
 │   ├── DailyXPBar.jpeg       ← original logo (1024 × 1024)
 │   └── logo.png              ← logo of this README
@@ -384,8 +385,9 @@ To publish a version:
 
 1. Set the version in `## Version` of `DailyXPBar.toc` and in "Current version" at the top of this README, and describe it in its `## <version>` section of `CHANGELOG.md`.
 2. Merge into `main`, then tag and push the tag: `git tag v1.1.0 && git push origin v1.1.0`.
-3. The workflow checks that the tag matches both versions and that the changelog has the section, then creates the GitHub release with the zip, and the section as notes.
-4. Upload this zip to [CurseForge](https://www.curseforge.com/wow/addons/dailyxpbar), with the same section as changelog (Markdown format): `scripts/changelog.sh` prints it.
+3. The workflow checks that the tag matches both versions, that the changelog has the section, and that CurseForge accepts the token and knows the game version. Then it creates the GitHub release with the zip, and the section as notes, and uploads the same zip to [CurseForge](https://www.curseforge.com/wow/addons/dailyxpbar) as a release, with the section as changelog (Markdown).
+
+**CurseForge**: `scripts/curseforge.sh` uploads the zip. The game version is WoW Forever's, from `## Interface` in `DailyXPBar.toc`: `16001` gives `1.60.1`. The upload needs a CurseForge API token, created in the [author settings](https://authors.curseforge.com/#/settings/api-tokens) and saved as the `CF_API_TOKEN` secret of the GitHub repository (Settings > Secrets and variables > Actions). Without the secret, or if CurseForge doesn't know the game version, the workflow stops before publishing anything. To check the token and the game version locally, without uploading (needs `curl` and `jq`): `read -rs CF_API_TOKEN && export CF_API_TOKEN && scripts/curseforge.sh`, then paste the token and press Enter: it doesn't show and stays out of the shell history. If the upload fails after the GitHub release, upload the zip of the release by hand, with `scripts/changelog.sh` for the changelog.
 
 To build the zip locally (committed files only): `scripts/package.sh` writes `dist/DailyXPBar-<version>-<branch>.zip` for the current branch, and `scripts/package.sh ""` writes the release zip, without suffix.
 
@@ -408,7 +410,6 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 - **Reputation at the max level**: follow the reputation gained today instead of going to sleep. A big change: Blizzard's reputation bar has to be integrated.
 - **LibDataBroker feed**: the pace or today's XP in Titan Panel, ChocolateBar and similar addons.
 - **More languages** (German, Spanish...), to be reviewed by native players.
-- **Upload to CurseForge from the CI** when a version is tagged, with its changelog. Needs a CurseForge API token, saved as a GitHub secret.
 
 ---
 

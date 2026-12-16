@@ -1,6 +1,6 @@
 # Runs the tests and builds the addon zip on every push and pull request.
-# Pushing a vX.Y.Z tag also publishes a GitHub release with the zip, and the
-# version's section of CHANGELOG.md as notes.
+# Pushing a vX.Y.Z tag also publishes the zip, with the version's section of
+# CHANGELOG.md as notes, as a GitHub release and on CurseForge.
 name: Build
 
 on:
@@ -79,10 +79,27 @@ jobs:
             exit 1
           fi
 
+      # Before publishing anything: the CF_API_TOKEN secret (CurseForge API
+      # token) is accepted, and CurseForge knows the game version.
+      - name: Check CurseForge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash scripts/curseforge.sh
+
+      - name: Build the zip
+        id: package
+        run: echo "zip=$(bash scripts/package.sh "")" >> "$GITHUB_OUTPUT"
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ steps.package.outputs.zip }}
         run: |
-          zip=$(bash scripts/package.sh "")
-          gh release create "$GITHUB_REF_NAME" "$zip" --repo "$GITHUB_REPOSITORY" \
+          gh release create "$GITHUB_REF_NAME" "$ZIP" --repo "$GITHUB_REPOSITORY" \
             --title "DailyXPBar ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+
+      - name: Upload to CurseForge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ZIP: ${{ steps.package.outputs.zip }}
+        run: bash scripts/curseforge.sh "$ZIP"
