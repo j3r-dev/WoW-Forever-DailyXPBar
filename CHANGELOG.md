@@ -2,6 +2,25 @@
 
 Changes of each version of DailyXPBar, newest first. Each section is also the changelog of the version on GitHub and CurseForge.
 
+## 1.8.0
+
+### New: themes
+
+A new **Theme** setting, at the top of the **Bar** section, changes the look of the bar:
+
+- **Classic**: the look you know, still the default.
+- **Retro JRPG**: a 16-bit role-playing game window, navy with a white border, flat colors and blocks.
+
+Choosing a theme also sets its font, ticks, height and colors. You can change them afterwards: your changes are kept.
+
+### New font and defaults
+
+**Liberation Sans**, a plain font like Arial, joins the fonts of the bar. The game has no such font: it comes with DailyXPBar.
+
+For both themes, the text is now size 13 by default, and the bar 110% as tall as Blizzard's XP bar. Classic keeps Friz Quadrata; Retro JRPG uses Liberation Sans. Your current text size and height are kept: to switch, change them in the settings, choose a theme again, or click **Defaults**.
+
+**After updating, restart the game**: a `/reload` isn't enough for this version.
+
 ## 1.7.0
 
 ### New: quests to turn in

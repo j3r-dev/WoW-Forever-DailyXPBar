@@ -426,7 +426,7 @@ contains(lastDiag(W), "DailyXPBar: |cff33ff33OK|r (on the secondary container, h
 W.showBars(E.Reputation, E.Honor)
 eq(W.bar().points[1][3], "TOPLEFT", "containers busy: DailyXPBar above")
 eq(W.bar().points[1][2], W.secondary(), "containers busy: above the secondary container")
-eq(W.bar().height, 17, "containers busy: same height as the bars")
+eq(W.bar().height, 18.7, "containers busy: 110% of the bars")
 contentVisible(W, W.container(), "containers busy: reputation visible")
 contentVisible(W, W.secondary(), "containers busy: honor visible")
 W.slash("diag")
@@ -591,7 +591,7 @@ contains(W15.lastPrints(1), "can't open the settings menu right now", "right-cli
 -- The panel starts with the time of the next day, computed each time it shows,
 -- then the colors under their header.
 eq(table.concat(W15.panelRows(), " | "), "# New day at 05:00 (in 13 h 59 min) | "
-    .. "# Bar | Text: percentage | Text: XP | Text: XP left | Text only on hover | Text size | Font | "
+    .. "# Bar | Theme | Text: percentage | Text: XP | Text: XP left | Text only on hover | Text size | Font | "
     .. "Ticks | Height of the bar | # Colors | "
     .. "Text | XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
     "settings panel: rows")
@@ -603,14 +603,14 @@ eq(W15.panelRows()[1], "# New day at 05:00 (in 12 h 59 min)", "settings panel: n
 -- Without the game's section headers, or if they fail: the colors alone.
 local W15b = M.newWorld({ noSectionHeaders = true })
 W15b.login()
-eq(table.concat(W15b.panelRows(), " | "), "Text: percentage | Text: XP | Text: XP left | Text only on hover | "
+eq(table.concat(W15b.panelRows(), " | "), "Theme | Text: percentage | Text: XP | Text: XP left | Text only on hover | "
     .. "Text size | Font | Ticks | Height of the bar | "
     .. "Text | XP before today | XP gained today | Rested XP | Background (still to earn) | Background opacity",
     "settings panel without headers: the settings alone")
 local W15c = M.newWorld()
 W15c.env.CreateSettingsListSectionHeaderInitializer = function() error("broken") end
 W15c.login()
-eq(#W15c.panelRows(), 14, "settings panel, headers failing: settings still there")
+eq(#W15c.panelRows(), 15, "settings panel, headers failing: settings still there")
 W15c.slash("diag")
 contains(lastDiag(W15c), "Settings menu (Settings): |cff33ff33OK|r", "settings panel, headers failing: diag OK")
 
@@ -680,7 +680,7 @@ contains(F.lastPrints(4), "|cff1acc4dDailyXPBar|r : Niv 24 — 4,0 % (+1 niv auj
 contains(F.lastPrints(4), "Gagné aujourd'hui : 16 675 XP (début de journée : niveau 23)", "frFR: /dxp gained")
 contains(F.lastPrints(4), "Nouvelle journée à 05:00 (dans 13 h 59 min)", "frFR: /dxp next reset")
 contains(F.lastPrints(4), "Commandes : /dxp config, /dxp reset, /dxp diag, /dxp off, /dxp on", "frFR: /dxp help")
-eq(table.concat(F.panelRows(), " | "), "# Nouvelle journée à 05:00 (dans 13 h 59 min) | # Barre | "
+eq(table.concat(F.panelRows(), " | "), "# Nouvelle journée à 05:00 (dans 13 h 59 min) | # Barre | Thème | "
     .. "Texte : pourcentage | Texte : XP | Texte : XP restante | Texte seulement au survol | Taille du texte | "
     .. "Police | Graduations | Hauteur de la barre | # Couleurs | "
     .. "Texte | XP avant aujourd'hui | XP gagnée aujourd'hui | XP de repos | Fond (reste à gagner) | Opacité du fond",
@@ -1211,7 +1211,7 @@ barSet(B, "DAILYXPBAR_TEXT_ON_HOVER", false)
 check(label(B):IsShown(), "text on hover: shown again when unchecked")
 
 -- Text size.
-eq(select(2, label(B):GetFont()), 10, "text size: 10 by default")
+eq(select(2, label(B):GetFont()), 13, "text size: 13 by default")
 barSet(B, "DAILYXPBAR_FONT_SIZE", 14)
 eq(select(2, label(B):GetFont()), 14, "text size: applied at once")
 eq(select(3, label(B):GetFont()), "", "text size: no outline")
@@ -1224,8 +1224,8 @@ local function listOf(world, variable)
     end
     return table.concat(items, ", ")
 end
-eq(listOf(B, "DAILYXPBAR_FONT"), "friz=Friz Quadrata (like Blizzard), arialn=Arial Narrow, morpheus=Morpheus, "
-    .. "skurri=Skurri", "font: the choices")
+eq(listOf(B, "DAILYXPBAR_FONT"), "friz=Friz Quadrata (like Blizzard), liberation=Liberation Sans (like Arial), "
+    .. "arialn=Arial Narrow, morpheus=Morpheus, skurri=Skurri", "font: the choices")
 eq(B.settings.DAILYXPBAR_FONT.control.tooltip, "Font of the text of the bar.", "font: explained")
 local function fontOf(world)
     local fs = label(world)
@@ -1240,6 +1240,22 @@ barSet(B, "DAILYXPBAR_FONT", "morpheus")
 eq(fontOf(B), "Fonts\\MORPHEUS.TTF 14 none, shadow 0 0 0 1 (1 -1)", "font: Morpheus")
 barSet(B, "DAILYXPBAR_FONT", "skurri")
 eq(fontOf(B), "Fonts\\SKURRI.TTF 14 none, shadow 0 0 0 1 (1 -1)", "font: Skurri")
+-- Liberation Sans comes with the addon, with its license: a TrueType file of the
+-- addon folder.
+barSet(B, "DAILYXPBAR_FONT", "liberation")
+local liberationPath = label(B):GetFont()
+eq(liberationPath, "Interface\\AddOns\\DailyXPBar\\Fonts\\LiberationSans-Regular.ttf", "font: Liberation Sans")
+local liberationFile = io.open(ADDON_DIR .. "/" .. liberationPath:gsub("^Interface\\AddOns\\DailyXPBar\\", "")
+    :gsub("\\", "/"), "rb")
+check(liberationFile ~= nil, "font: Liberation Sans file present")
+if liberationFile then
+    eq(liberationFile:read(4), "\0\1\0\0", "font: Liberation Sans, a TrueType file")
+    liberationFile:close()
+end
+local liberationLicense = io.open(ADDON_DIR .. "/Fonts/LiberationSans-LICENSE.txt", "rb")
+check(liberationLicense and liberationLicense:read("*a"):find("SIL Open Font License", 1, true),
+    "font: Liberation Sans license present")
+if liberationLicense then liberationLicense:close() end
 barSet(B, "DAILYXPBAR_FONT", "friz")
 
 -- Ticks: none, every 25% or every 5%.
@@ -1285,20 +1301,19 @@ color(B2.colors().background, 0.2, 0.4, 0.6, 0, "background opacity: kept on the
 for _, damaged in ipairs({ { textPercent = "no" }, { textXP = 1 }, { textRemaining = "yes" }, { textOnHover = "yes" }, { fontSize = 40 }, { fontSize = 4 }, { fontSize = 9.5 },
         { fontSize = "12" }, { tickStep = 7 },
         { backgroundOpacity = 101 }, { backgroundOpacity = -5 }, { backgroundOpacity = 0.5 },
-        { barHeight = 40 }, { barHeight = 310 }, { font = "comic" } }) do
+        { barHeight = 40 }, { barHeight = 310 }, { font = "comic" }, { theme = "neon" } }) do
     local key = next(damaged)
     local B3 = M.newWorld({ savedSettings = damaged })
     B3.login()
     B3.resize(1000)
-    local defaults = { textPercent = true, textXP = false, textRemaining = false, textOnHover = false, fontSize = 10,
-                       tickStep = 10, backgroundOpacity = 50, barHeight = 100, font = "friz" }
+    local defaults = { textPercent = true, textXP = false, textRemaining = false, textOnHover = false, fontSize = 13,
+                       tickStep = 10, backgroundOpacity = 50, barHeight = 110, font = "friz", theme = "classic" }
     eq(B3.env.DailyXPBarSettings[key], defaults[key], "bar settings: damaged " .. key .. " back to the default")
     eq(B3.text(), "Lvl 23 — 37.3%", "bar settings: damaged " .. key .. ", text by default")
     eq(#B3.ticks(), 9, "bar settings: damaged " .. key .. ", ticks by default")
     color(B3.colors().background, 0, 0, 0, 0.5, "bar settings: damaged " .. key .. ", background by default")
-    eq(B3.bar().height, 17, "bar settings: damaged " .. key .. ", height by default")
-    eq(fontOf(B3), "Fonts\\FRIZQT__.TTF 10 none, shadow 0 0 0 1 (1 -1)",
-        "bar settings: damaged " .. key .. ", font by default")
+    eq(B3.bar().height, 18.7, "bar settings: damaged " .. key .. ", height by default")
+    eq(fontOf(B3), "Fonts\\FRIZQT__.TTF 13 none, shadow 0 0 0 1 (1 -1)", "bar settings: damaged " .. key .. ", font by default")
 end
 
 -- A control the game can't create: the others and the colors remain.
@@ -1379,7 +1394,8 @@ labels = {}
 for _, option in ipairs(FB.settings.DAILYXPBAR_TICKS.control.options()) do labels[#labels + 1] = option.label end
 eq(table.concat(labels, ", "), "Aucune, Tous les 25 %, Tous les 10 %, Tous les 5 %", "frFR: ticks")
 eq(FB.settings.DAILYXPBAR_BACKGROUND_OPACITY.control.options.formatter(35), "35 %", "frFR: background opacity")
-eq(listOf(FB, "DAILYXPBAR_FONT"), "friz=Friz Quadrata (comme Blizzard), arialn=Arial Narrow, morpheus=Morpheus, "
+eq(listOf(FB, "DAILYXPBAR_FONT"), "friz=Friz Quadrata (comme Blizzard), liberation=Liberation Sans (comme Arial), "
+    .. "arialn=Arial Narrow, morpheus=Morpheus, "
     .. "skurri=Skurri", "frFR: fonts")
 
 -- 28. Height of the bar --------------------------------------------------------------------------
@@ -1398,7 +1414,7 @@ do
         for _, p in ipairs(world.bar().points) do parts[#parts + 1] = p[1] .. ">" .. p[3] end
         return table.concat(parts, " ")
     end
-    eq(H.bar().height, 17, "height: Blizzard's height by default")
+    eq(H.bar().height, 18.7, "height: 110% of Blizzard's height by default")
     eq(H.bar().points[1][2], H.container(), "height: on Blizzard's bar")
     eq(anchors(H), "BOTTOMLEFT>BOTTOMLEFT BOTTOMRIGHT>BOTTOMRIGHT", "height: along the bottom of Blizzard's bar")
     H.settings.DAILYXPBAR_BAR_HEIGHT:SetValue(200)
@@ -1492,6 +1508,137 @@ do
     QF.login()
     QF.quests = { { questID = 1, ready = true, xp = 30000 } }
     eq(questBlock(QF), "Quêtes à rendre (1) | 30 000 XP", "frFR: quests")
+end
+
+-- 30. Themes: the look of the bar, and its font, ticks and colors to start with ----------------
+do
+    local TH = M.newWorld()
+    TH.login()
+    TH.resize(1000, 17)
+    local thSaved = TH.env.DailyXPBarSettings
+    local function themeFrame(world) return world.bar().children[5].children[1] end
+    -- Texture of the three fills, if they share it.
+    local function fillTexture(world)
+        local c = world.bar().children
+        if c[1].barTexture ~= c[2].barTexture or c[2].barTexture ~= c[3].barTexture then return "different" end
+        return c[1].barTexture
+    end
+    local function bordersShown(world)
+        local n = 0
+        for _, line in ipairs(world.decor().borders) do if line.shown then n = n + 1 end end
+        return n
+    end
+    local function look(world)
+        local d = world.decor()
+        local frame = themeFrame(world)
+        return ("relief %s/%s, spark %s, border %d, frame %s"):format(tostring(d.shine.shown), tostring(d.shade.shown),
+            tostring(d.spark.shown), bordersShown(world), frame.shown and frame.backdrop.edgeFile .. " "
+            .. frame.backdrop.edgeSize .. " out " .. frame.points[2][2] or "none")
+    end
+    local function preset(world)
+        local s = world.env.DailyXPBarSettings
+        return ("%s %d, ticks %d, height %d%%, background %d%%, %s %s %s %s %s"):format(s.font, s.fontSize, s.tickStep,
+            s.barHeight, s.backgroundOpacity, s.colorText, s.colorBefore, s.colorToday, s.colorRested, s.colorBackground)
+    end
+    local CLASSIC_PRESET = "friz 13, ticks 10, height 110%, background 50%, ffffffff ff94008c ff1acc4d ff0063e0 ff000000"
+    local JRPG_PRESET = "liberation 13, ticks 5, height 110%, background 50%, ffffffff ff94008c ff60e070 ff40a0ff ff101850"
+
+    -- The control, first of the bar's settings.
+    local control = TH.settings.DAILYXPBAR_THEME.control
+    eq(control.kind, "dropdown", "themes: a list")
+    eq(listOf(TH, "DAILYXPBAR_THEME"), "classic=Classic, jrpg=Retro JRPG", "themes: the choices")
+    eq(control.tooltip, "Look of the bar: textures, frame and ticks. Choosing a theme also sets its font, ticks, "
+        .. "height and colors; you can change them afterwards.", "themes: explained")
+
+    -- Classic by default: the original look.
+    eq(thSaved.theme, "classic", "themes: classic by default")
+    eq(fillTexture(TH), "Interface\\TargetingFrame\\UI-StatusBar", "classic: fills")
+    eq(look(TH), "relief true/true, spark true, border 4, frame none", "classic: look")
+    local tick = TH.ticks()[1]
+    color(tick.color, 1, 1, 1, 0.25, "classic: light ticks")
+    eq(tick.width, 1, "classic: thin ticks")
+    eq(preset(TH), CLASSIC_PRESET, "classic: default settings")
+
+    -- Retro JRPG, chosen through the panel after a change of height, background
+    -- opacity and color of past XP: its look, its ticks and colors, and the
+    -- defaults for the rest, set through the panel's settings.
+    barSet(TH, "DAILYXPBAR_BAR_HEIGHT", 200)
+    barSet(TH, "DAILYXPBAR_BACKGROUND_OPACITY", 80)
+    barSet(TH, "DAILYXPBAR_COLOR_BEFORE", "ffff0000")
+    local throughPanel = {}
+    for _, variable in ipairs({ "DAILYXPBAR_FONT", "DAILYXPBAR_COLOR_BACKGROUND" }) do
+        local setting = TH.settings[variable]
+        local setValue = setting.SetValue
+        setting.SetValue = function(self, value)
+            throughPanel[#throughPanel + 1] = variable .. "=" .. tostring(value)
+            return setValue(self, value)
+        end
+    end
+    barSet(TH, "DAILYXPBAR_THEME", "jrpg")
+    eq(table.concat(throughPanel, " "), "DAILYXPBAR_FONT=liberation DAILYXPBAR_COLOR_BACKGROUND=ff101850",
+        "jrpg: preset set through the panel")
+    eq(fillTexture(TH), "Interface\\Tooltips\\UI-Tooltip-Background", "jrpg: flat fills")
+    eq(look(TH), "relief true/true, spark false, border 0, frame Interface\\Tooltips\\UI-Tooltip-Border 12 out 3",
+        "jrpg: white window frame, relief, no spark")
+    local frame = themeFrame(TH)
+    eq(table.concat(frame.points[1], " ") .. " / " .. table.concat(frame.points[2], " "), "TOPLEFT -3 3 / BOTTOMRIGHT 3 -3",
+        "jrpg: frame around the bar")
+    color(frame.borderColor, 1, 1, 1, 1, "jrpg: frame in its own colors")
+    eq(frame.level, TH.bar().children[5].level, "jrpg: frame between the fills and the text")
+    eq(preset(TH), JRPG_PRESET, "jrpg: Liberation Sans 13, height, opacity and past XP as classic, navy window, blocks every 5%")
+    eq(fontOf(TH), "Interface\\AddOns\\DailyXPBar\\Fonts\\LiberationSans-Regular.ttf 13 none, shadow 0 0 0 1 (1 -1)",
+        "jrpg: font applied")
+    eq(TH.bar().height, 18.7, "jrpg: height applied")
+    color(TH.colors().before, 0.58, 0.00, 0.55, 1, "jrpg: purple past XP applied")
+    color(TH.colors().background, 0.06, 0.09, 0.31, 0.5, "jrpg: navy background, 50% opaque, applied")
+    eq(#TH.ticks(), 19, "jrpg: 20 blocks")
+    tick = TH.ticks()[1]
+    color(tick.color, 0, 0, 0, 0.7, "jrpg: dark gaps between the blocks")
+    eq(tick.width, 2, "jrpg: 2-pixel gaps")
+    -- The player changes a color afterwards: kept, even on the next launch.
+    barSet(TH, "DAILYXPBAR_COLOR_TODAY", "ffff8000")
+    color(TH.colors().today, 1, 0.5, 0, 1, "jrpg: color changed afterwards")
+    local TH2 = M.newWorld({ savedSettings = M.deepcopy(thSaved) })
+    TH2.login()
+    TH2.resize(1000, 17)
+    eq(TH2.env.DailyXPBarSettings.colorToday, "ffff8000", "themes: color changed afterwards, kept")
+    eq(fillTexture(TH2), "Interface\\Tooltips\\UI-Tooltip-Background", "themes: theme kept on the next launch")
+    eq(fontOf(TH2), "Interface\\AddOns\\DailyXPBar\\Fonts\\LiberationSans-Regular.ttf 13 none, shadow 0 0 0 1 (1 -1)",
+        "themes: font kept on the next launch")
+
+    -- Back to Classic, with the ticks already every 10% and another height: the
+    -- original look and the default settings.
+    barSet(TH, "DAILYXPBAR_TICKS", 10)
+    barSet(TH, "DAILYXPBAR_BAR_HEIGHT", 200)
+    barSet(TH, "DAILYXPBAR_THEME", "classic")
+    eq(fillTexture(TH), "Interface\\TargetingFrame\\UI-StatusBar", "back to classic: fills")
+    eq(look(TH), "relief true/true, spark true, border 4, frame none", "back to classic: look")
+    eq(preset(TH), CLASSIC_PRESET, "back to classic: default settings")
+    eq(TH.bar().height, 18.7, "back to classic: 110% of Blizzard's height")
+    color(TH.ticks()[1].color, 1, 1, 1, 0.25, "back to classic: light ticks")
+
+    -- Without backdrops: the thin border.
+    local TH3 = M.newWorld({ noBackdrop = true, savedSettings = { theme = "jrpg" } })
+    TH3.login()
+    TH3.resize(1000, 17)
+    eq(bordersShown(TH3), 4, "no backdrops: thin border")
+    eq(fillTexture(TH3), "Interface\\Tooltips\\UI-Tooltip-Background", "no backdrops: the rest of the theme")
+    -- A setting the panel couldn't register is still set by the theme.
+    local TH4 = M.newWorld()
+    local register = TH4.env.Settings.RegisterAddOnSetting
+    TH4.env.Settings.RegisterAddOnSetting = function(category, variable, ...)
+        if variable == "DAILYXPBAR_FONT" then error("broken") end
+        return register(category, variable, ...)
+    end
+    TH4.login()
+    barSet(TH4, "DAILYXPBAR_THEME", "jrpg")
+    eq(TH4.env.DailyXPBarSettings.font, "liberation", "themes: font set without its control")
+    eq(select(1, label(TH4):GetFont()), "Interface\\AddOns\\DailyXPBar\\Fonts\\LiberationSans-Regular.ttf",
+        "themes: font applied without its control")
+    -- French client.
+    local TH5 = M.newWorld({ locale = "frFR" })
+    TH5.login()
+    eq(listOf(TH5, "DAILYXPBAR_THEME"), "classic=Classique, jrpg=JRPG rétro", "frFR: themes")
 end
 
 print(("%d checks passed, %d failed"):format(passed, failed))

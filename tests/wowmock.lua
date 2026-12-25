@@ -289,7 +289,12 @@ function M.newWorld(opts)
         return fs
     end
 
-    env.CreateFrame = function(frameType, name, parent)
+    env.CreateFrame = function(frameType, name, parent, template)
+        -- Backdrops (BackdropTemplate), unless opts.noBackdrop: the game doesn't
+        -- know the template.
+        if template == "BackdropTemplate" and opts.noBackdrop then
+            error("Couldn't find inherited node \"BackdropTemplate\"")
+        end
         local f = setmetatable({
             frameType = frameType, name = name, parent = parent, children = {},
             regions = {}, fontStrings = {}, scripts = {}, hooks = {}, points = {},
@@ -297,6 +302,10 @@ function M.newWorld(opts)
         }, Frame)
         if name then env[name] = f end
         if parent then table.insert(parent.children, f) end
+        if template == "BackdropTemplate" then
+            function f:SetBackdrop(backdrop) self.backdrop = backdrop end
+            function f:SetBackdropBorderColor(r, g, b, a) self.borderColor = { r, g, b, a } end
+        end
         return f
     end
 

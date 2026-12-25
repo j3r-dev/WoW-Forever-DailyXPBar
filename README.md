@@ -10,9 +10,9 @@ An addon for **World of Warcraft: Forever** that replaces the default experience
 - adds up the XP of the **quests ready to turn in**;
 - gives your **XP pace** over the last 30 minutes of play, and the time left to the next level at that pace;
 - tells you **how long each level took** when you reach the next one;
-- can be **adjusted**: what the text shows, its size, font and color, text only on hover, ticks, height, colors.
+- can be **adjusted**: a theme (Classic or Retro JRPG), what the text shows, its size, font and color, text only on hover, ticks, height, colors.
 
-Current version: **1.7.0**. Available in English and French (used automatically on a French client).
+Current version: **1.8.0**. Available in English and French (used automatically on a French client).
 
 ---
 
@@ -44,7 +44,7 @@ The bar represents the current level, from 0% on the left to 100% on the right:
                            (green)
 ```
 
-- **Look**: a light relief (lighter at the top, darker at the bottom) and a thin dark border frame the bar. A glowing spark marks the end of the current XP.
+- **Look**: a light relief (lighter at the top, darker at the bottom) and a thin dark border frame the bar. A glowing spark marks the end of the current XP. The Retro JRPG theme changes this look (see [Settings](#settings)).
 - **Ticks**: a thin translucent line every 10% helps to estimate progress at a glance. The lines go under the text. They can be set to every 5% or 25%, or turned off.
 - **Rested**: the blue zone starts at the current XP and covers the available rested XP, without going past the end of the bar.
 - **Level up during the day**: the bar starts again from zero, and the whole filled part is green.
@@ -133,14 +133,22 @@ Under **Bar**:
 
 | Setting | What it does | Default |
 |---|---|---|
+| Theme | look of the bar (see below); also sets its font, ticks, height and colors | Classic |
 | Text: percentage | shows the progress through the level as a percentage (`47.3%`) | checked |
 | Text: XP | shows the XP in the level (`11,825 / 25,000`) | unchecked |
 | Text: XP left | shows the XP left to the next level (`13,175 XP left`) | unchecked |
 | Text only on hover | hides the text until the mouse is over the bar | unchecked |
-| Text size | from 8 to 16 | 10 |
-| Font | Friz Quadrata (like Blizzard's bar), Arial Narrow, Morpheus or Skurri | Friz Quadrata |
+| Text size | from 8 to 16 | 13 |
+| Font | Friz Quadrata (like Blizzard's bar), Liberation Sans (like Arial), Arial Narrow, Morpheus or Skurri | Friz Quadrata |
 | Ticks | none, every 25%, every 10% or every 5% | every 10% |
-| Height of the bar | from 50% to 300% of Blizzard's XP bar, by 10%. A taller bar grows upwards, from the bottom of Blizzard's bar. | 100% |
+| Height of the bar | from 50% to 300% of Blizzard's XP bar, by 10%. A taller bar grows upwards, from the bottom of Blizzard's bar. | 110% |
+
+**Themes**: each theme has its own textures, frame and ticks, and comes with its font, ticks, height and colors. Choosing a theme sets them; you can change them afterwards, and your changes are kept.
+
+| Theme | Look | Settings it sets |
+|---|---|---|
+| Classic | the original look: relief, thin dark border, spark | the defaults: Friz Quadrata 13, a tick every 10%, height 110%, purple, green and blue on black |
+| Retro JRPG | a 16-bit role-playing game window: white border, flat fills, dark gaps between the blocks, relief, no spark | Liberation Sans 13, a block every 5%, height 110%, white text, purple, green and light blue on navy |
 
 Under **Colors**, you choose the color of the text and of each zone of the bar:
 
@@ -240,20 +248,30 @@ At the max level, DailyXPBar goes to sleep until the end of the session: it unre
 - **XP**: the first value of `GetQuestLogRewardXP`, the total XP of the reward, which the quest log shows. Checked in game: it equals the second value, the base XP.
 - The log is read each time the tooltip shows, and when it is refreshed while the mouse stays over the bar. No data is saved.
 
+### Themes
+
+`Themes.lua` describes each theme: texture of the fills; frame, a backdrop of the game (`BackdropTemplate`: edge texture and size, how far it sticks out of the bar), otherwise the thin dark border; ticks (color, width in pixels); spark or not; and its preset of settings. Retro JRPG uses textures of the game's tooltips: `UI-Tooltip-Border` for the frame, `UI-Tooltip-Background` for the fills.
+
+- **Choosing a theme** sets its preset through the settings of the panel (`SetValue`), so that the controls show the new values: font, text size, ticks, height, background opacity and the five colors. A setting it doesn't give goes back to its default; a setting the panel couldn't register is written directly.
+- **Without backdrops**, Retro JRPG keeps the thin dark border.
+- The frame sits outside the bar: at the bottom of the screen, its bottom edge can be cut off.
+
 ### Saved data
 
 Account-wide settings (`## SavedVariables: DailyXPBarSettings`), colors in the `AARRGGBB` format of the game's settings. Only `RRGGBB` is used; an invalid color goes back to the default color, and so does any other invalid setting.
 
 ```lua
 DailyXPBarSettings = {
+  theme             = "classic",  -- "classic" or "jrpg" (Retro JRPG)
   textPercent       = true,       -- text: percentage
   textXP            = false,      -- text: XP in the level
   textRemaining     = false,      -- text: XP left
   textOnHover       = false,      -- text only on hover
-  fontSize          = 10,         -- text size, 8 to 16
-  font              = "friz",     -- font: "friz" (Friz Quadrata), "arialn" (Arial Narrow), "morpheus", "skurri"
+  fontSize          = 13,         -- text size, 8 to 16
+  font              = "friz",     -- font: "friz" (Friz Quadrata), "liberation" (Liberation Sans),
+                                  --   "arialn" (Arial Narrow), "morpheus", "skurri"
   tickStep          = 10,         -- a tick every 5, 10 or 25%; 0: no ticks
-  barHeight         = 100,        -- height, 50 to 300% of Blizzard's XP bar
+  barHeight         = 110,        -- height, 50 to 300% of Blizzard's XP bar
   backgroundOpacity = 50,         -- opacity of the background, 0 to 100%
   colorText         = "ffffffff", -- text (white)
   colorBefore       = "ff94008c", -- XP before today (purple)
@@ -303,12 +321,12 @@ Notation: `xp = UnitXP("player")`, `max = UnitXPMax("player")`, `lvl = UnitLevel
 | `lvl == startLevel` | `startXP / max` | `(xp - startXP) / max` | `min(rested, max - xp) / max` |
 | `lvl > startLevel` | `0` | `xp / max` | `min(rested, max - xp) / max` |
 
-- **Ticks**: white textures at 25% opacity, `100 / step − 1` of them (9 for 10%), placed at `width × i × step / 100` on the text frame (above the fills, `ARTWORK` layer under the text in `OVERLAY`). They are created as needed, and the extra ones are hidden. Their thickness is rounded to a whole number of screen pixels (`PixelUtil.GetNearestPixelSize`, at least 1). They are moved when the bar changes size (`OnSizeChanged`) or the step changes, and checked on every redraw.
-- **Look**: a frame between the fills and the text holds the relief, the border and the spark.
+- **Ticks**: textures in the color of the theme (Classic: white at 25% opacity; Retro JRPG: black at 70%, twice as thick), `100 / step − 1` of them (9 for 10%), placed at `width × i × step / 100` on the text frame (above the fills, `ARTWORK` layer under the text in `OVERLAY`). They are created as needed, and the extra ones are hidden. Their thickness is rounded to a whole number of screen pixels (`PixelUtil.GetNearestPixelSize`, at least 1). They are moved when the bar changes size (`OnSizeChanged`), the step or the theme changes, and checked on every redraw.
+- **Look**: the fills use the texture of the theme (Classic: `Interface\TargetingFrame\UI-StatusBar`). A frame between the fills and the text holds the relief, the border and the spark.
   - **Relief**: two vertical gradients (`SetGradient`), each covering half of the bar: white from 0 to 15% opacity towards the top, black from 30 to 0% opacity towards the bottom. Without `CreateColor`, or if `SetGradient` fails, there is no relief.
-  - **Border**: four black lines at 80% opacity along the inside edges, as thick as the ticks.
-  - **Spark**: the cast bar's spark (`Interface\CastingBar\UI-CastingBar-Spark`, `ADD` blending), 12 wide and twice as tall as the bar, centered on the end of the current XP. It is hidden at 0% and at 100%.
-  - **Text**: a black drop shadow (offset 1, −1) rather than an outline, which looks jagged at small sizes. Friz Quadrata is the game's standard font (`STANDARD_TEXT_FONT`), Arial Narrow its font for numbers (`Fonts\ARIALN.TTF`), Morpheus that of quest titles and mail (`Fonts\MORPHEUS.TTF`), Skurri that of damage numbers (`Fonts\SKURRI.TTF`). If the game can't load the font, the text falls back to `GameFontHighlightSmall`.
+  - **Border**: four black lines at 80% opacity along the inside edges, as thick as the ticks. In Retro JRPG, the frame of the theme replaces them.
+  - **Spark**: the cast bar's spark (`Interface\CastingBar\UI-CastingBar-Spark`, `ADD` blending), 12 wide and twice as tall as the bar, centered on the end of the current XP. It is hidden at 0% and at 100%, and in Retro JRPG.
+  - **Text**: a black drop shadow (offset 1, −1) rather than an outline, which looks jagged at small sizes. Friz Quadrata is the game's standard font (`STANDARD_TEXT_FONT`), Arial Narrow its font for numbers (`Fonts\ARIALN.TTF`), Morpheus that of quest titles and mail (`Fonts\MORPHEUS.TTF`), Skurri that of damage numbers (`Fonts\SKURRI.TTF`). The game has no plain sans-serif font like Arial: Liberation Sans, designed with the same metrics as Arial, comes with the addon (`Fonts\LiberationSans-Regular.ttf`, version 2.1.5). If the game can't load the font, the text falls back to `GameFontHighlightSmall`.
 
 ### Events
 
@@ -338,6 +356,9 @@ WoW-Forever-DailyXPBar/
 ├── DailyXPBar/               ← folder to copy into Interface\AddOns
 │   ├── DailyXPBar.toc        ← metadata and load order of the files
 │   ├── Icon.tga              ← icon in the game's AddOns list (64 × 64, transparent)
+│   ├── Fonts/
+│   │   ├── LiberationSans-Regular.ttf ← font like Arial (Liberation Fonts 2.1.5)
+│   │   └── LiberationSans-LICENSE.txt ← its license (SIL Open Font License 1.1)
 │   ├── Locales/
 │   │   ├── enUS.lua          ← English strings (default)
 │   │   └── frFR.lua          ← French translation
@@ -347,6 +368,7 @@ WoW-Forever-DailyXPBar/
 │   ├── LevelTime.lua         ← play time of each level, in the chat
 │   ├── Rest.lua              ← rested XP: time until full
 │   ├── Quests.lua            ← XP of the quests to turn in
+│   ├── Themes.lua            ← themes of the bar: look, font and colors to start with
 │   ├── Bar.lua               ← the bar: fills, look, ticks, settings, text, tooltip
 │   ├── BlizzardBars.lua      ← placement over Blizzard's bars, Edit Mode
 │   ├── Options.lua           ← settings panel
@@ -361,7 +383,7 @@ The files share the addon table (`local ADDON_NAME, ns = ...`) and only create t
 
 **Translations**: every displayed string is in `Locales/enUS.lua`. A translation is a file that only applies on its client language (`GetLocale()`) and replaces the strings it defines; missing strings stay in English. Add the file to `DailyXPBar.toc` after `enUS.lua`.
 
-**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), quests to turn in (unreadable reward or entry, missing functions), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, settings of the bar (parts of the text, text on hover, text size, font, ticks, height, background opacity, invalid values), look of the bar (relief, border, spark), French client. They also check that the French translation has the same strings and placeholders as English, and that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA.
+**Tests**: they load the addon with Lua 5.1, the version used by WoW, in the order of the `.toc`, with a simulated WoW API. They replay the main scenarios: login, XP gain, rested XP, level up, `/reload`, next day, daily reset, commands, secret values, XP disabled, max level (reached during the session or at login), XP pace (AFK, sliding window, logout, XP found at login), time until fully rested (with and without the Well Rested perk), quests to turn in (unreadable reward or entry, missing functions), play time of each level, Edit Mode, tracked reputation, missing Blizzard bar, settings panel, settings of the bar (parts of the text, text on hover, text size, font, ticks, height, background opacity, invalid values), themes (look, preset through the panel, changes kept, back to Classic, without backdrops), look of the bar (relief, border, spark), French client. They also check that the French translation has the same strings and placeholders as English, that the icon declared in the `.toc` is a 64 × 64, 32-bit TGA, and that Liberation Sans is a TrueType file of the addon, with its license.
 
 Install Lua 5.1 with `sudo apt install lua5.1`, then run them from the repository root:
 
@@ -399,6 +421,8 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 - [ ] Max level reached: the bar goes away, Blizzard's bars come back, and the chat says DailyXPBar is inactive.
 - [ ] Height of the bar: taller, it grows upwards; the text, the ticks, the border and the spark follow.
 - [ ] Quests to turn in: turning them in gives the XP of the tooltip.
+- [ ] Retro JRPG: the frame fits around the bar, and the panel shows the font and colors of the theme once chosen.
+- [ ] Liberation Sans: the text of the bar shows in this font (otherwise it falls back to the small font of the game).
 
 ---
 
@@ -406,7 +430,6 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 
 - **XP of completed quests on the bar**: a fourth zone (yellow, for instance) showing the XP of the quests ready to turn in, which the tooltip already gives: "if I turn everything in, I reach 78%".
 - **History of the last 7 days**: XP gained, levels and play time of each day, with a command or in the tooltip ("Yesterday: +1.2 levels in 2 h 10 min").
-- **Width and position** of the bar, apart from Blizzard's bar.
 - **Reputation at the max level**: follow the reputation gained today instead of going to sleep. A big change: Blizzard's reputation bar has to be integrated.
 - **LibDataBroker feed**: the pace or today's XP in Titan Panel, ChocolateBar and similar addons.
 - **More languages** (German, Spanish...), to be reviewed by native players.
@@ -415,4 +438,4 @@ To build the zip locally (committed files only): `scripts/package.sh` writes `di
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The Liberation Sans font in `DailyXPBar/Fonts` is under the [SIL Open Font License 1.1](DailyXPBar/Fonts/LiberationSans-LICENSE.txt).

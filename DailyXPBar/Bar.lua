@@ -1,12 +1,9 @@
 -- DailyXPBar's own bar: the three fills, relief, border, spark, ticks, colors,
--- text and tooltip.
+-- text and tooltip, in the look of the chosen theme (Themes.lua).
 local _, ns = ...
 local L = ns.L
 
-local BAR_TEXTURE   = "Interface\\TargetingFrame\\UI-StatusBar"
 local SPARK_TEXTURE = "Interface\\CastingBar\\UI-CastingBar-Spark"
--- Ticks: thin lines, transparent enough to stay discreet.
-local TICK_COLOR    = { 1, 1, 1, 0.25 }
 local BORDER_COLOR  = { 0, 0, 0, 0.8 }
 -- Relief: a light top half and a darker bottom half, over all the zones.
 local SHINE_ALPHA   = 0.15
@@ -35,6 +32,9 @@ ns.COLOR_SETTINGS = {
 -- boolean, a slider from min to max (by step, shown as a percentage if percent),
 -- or a list of values (in the order of the list, with their labels).
 ns.BAR_SETTINGS = {
+    { key = "theme", variable = "DAILYXPBAR_THEME", default = "classic",
+      values = { "classic", "jrpg" }, labels = { classic = L.THEME_CLASSIC, jrpg = L.THEME_JRPG },
+      name = L.OPTIONS_THEME, tooltip = L.OPTIONS_THEME_TOOLTIP },
     { key = "textPercent", variable = "DAILYXPBAR_TEXT_PERCENT", default = true,
       name = L.OPTIONS_TEXT_PERCENT, tooltip = L.OPTIONS_TEXT_PERCENT_TOOLTIP },
     { key = "textXP", variable = "DAILYXPBAR_TEXT_XP", default = false,
@@ -43,16 +43,18 @@ ns.BAR_SETTINGS = {
       name = L.OPTIONS_TEXT_REMAINING, tooltip = L.OPTIONS_TEXT_REMAINING_TOOLTIP },
     { key = "textOnHover", variable = "DAILYXPBAR_TEXT_ON_HOVER", default = false,
       name = L.OPTIONS_TEXT_ON_HOVER, tooltip = L.OPTIONS_TEXT_ON_HOVER_TOOLTIP },
-    { key = "fontSize", variable = "DAILYXPBAR_FONT_SIZE", default = 10, min = 8, max = 16,
+    { key = "fontSize", variable = "DAILYXPBAR_FONT_SIZE", default = 13, min = 8, max = 16,
       name = L.OPTIONS_FONT_SIZE, tooltip = L.OPTIONS_FONT_SIZE_TOOLTIP },
-    { key = "font", variable = "DAILYXPBAR_FONT", default = "friz", values = { "friz", "arialn", "morpheus", "skurri" },
-      labels = { friz = L.FONT_FRIZ, arialn = L.FONT_ARIALN, morpheus = L.FONT_MORPHEUS, skurri = L.FONT_SKURRI },
+    { key = "font", variable = "DAILYXPBAR_FONT", default = "friz",
+      values = { "friz", "liberation", "arialn", "morpheus", "skurri" },
+      labels = { friz = L.FONT_FRIZ, liberation = L.FONT_LIBERATION, arialn = L.FONT_ARIALN,
+                 morpheus = L.FONT_MORPHEUS, skurri = L.FONT_SKURRI },
       name = L.OPTIONS_FONT, tooltip = L.OPTIONS_FONT_TOOLTIP },
     { key = "tickStep", variable = "DAILYXPBAR_TICKS", default = 10, values = { 0, 25, 10, 5 },
       labels = { [0] = L.TICKS_NONE, [25] = L.TICKS_EVERY:format(25), [10] = L.TICKS_EVERY:format(10),
                  [5] = L.TICKS_EVERY:format(5) },
       name = L.OPTIONS_TICKS, tooltip = L.OPTIONS_TICKS_TOOLTIP },
-    { key = "barHeight", variable = "DAILYXPBAR_BAR_HEIGHT", default = 100, min = 50, max = 300, step = 10,
+    { key = "barHeight", variable = "DAILYXPBAR_BAR_HEIGHT", default = 110, min = 50, max = 300, step = 10,
       percent = true, name = L.OPTIONS_BAR_HEIGHT, tooltip = L.OPTIONS_BAR_HEIGHT_TOOLTIP },
     { key = "backgroundOpacity", variable = "DAILYXPBAR_BACKGROUND_OPACITY", default = 50, min = 0, max = 100,
       step = 5, percent = true, underColors = true,
@@ -84,6 +86,19 @@ function ns.barSetting(key)
     end
 end
 local barSetting = ns.barSetting
+
+-- Default value of a setting of the bar or of a color.
+function ns.settingDefault(key)
+    for _, list in ipairs({ ns.BAR_SETTINGS, ns.COLOR_SETTINGS }) do
+        for _, entry in ipairs(list) do
+            if entry.key == key then return entry.default end
+        end
+    end
+end
+
+local function currentTheme()
+    return ns.THEMES[barSetting("theme")]
+end
 
 ---------------------------------------------------------------------------
 -- Texts
@@ -217,7 +232,6 @@ background:SetAllPoints()
 local function createFill()
     local fill = CreateFrame("StatusBar", nil, bar)
     fill:SetAllPoints()
-    fill:SetStatusBarTexture(BAR_TEXTURE)
     fill:SetMinMaxValues(0, 1)
     fill:SetValue(0)
     return fill
@@ -295,6 +309,27 @@ for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
     borders[side] = line
 end
 
+-- Frame of the theme around the bar, instead of the border: a backdrop of the
+-- game. Without backdrops, every theme keeps the border.
+local themeFrame
+do
+    local ok, frame = pcall(CreateFrame, "Frame", nil, decor, "BackdropTemplate")
+    if ok and frame and type(frame.SetBackdrop) == "function" then themeFrame = frame end
+end
+
+local function applyFrame(theme)
+    local spec = themeFrame and theme.frame
+    for _, line in pairs(borders) do line:SetShown(not spec) end
+    if not themeFrame then return end
+    themeFrame:SetShown(spec and true or false)
+    if not spec then return end
+    themeFrame:ClearAllPoints()
+    themeFrame:SetPoint("TOPLEFT", -spec.outset, spec.outset)
+    themeFrame:SetPoint("BOTTOMRIGHT", spec.outset, -spec.outset)
+    themeFrame:SetBackdrop({ edgeFile = spec.edgeFile, edgeSize = spec.edgeSize })
+    themeFrame:SetBackdropBorderColor(1, 1, 1, 1)
+end
+
 local spark = decor:CreateTexture(nil, "OVERLAY")
 spark:SetTexture(SPARK_TEXTURE)
 spark:SetBlendMode("ADD")
@@ -305,11 +340,7 @@ spark:Hide()
 -- Their position depends on the bar's width, only known once the bar is anchored.
 local ticks = {}
 local function getTick(i)
-    if not ticks[i] then
-        local tick = overlay:CreateTexture(nil, "ARTWORK")
-        tick:SetColorTexture(unpack(TICK_COLOR))
-        ticks[i] = tick
-    end
+    if not ticks[i] then ticks[i] = overlay:CreateTexture(nil, "ARTWORK") end
     return ticks[i]
 end
 
@@ -331,18 +362,19 @@ local function barSize()
     return width, height
 end
 
--- Ticks, border and relief: placed again when the size, the scale or the step of
--- the ticks changes.
+-- Ticks, border and relief: placed again when the size, the scale, the step of
+-- the ticks or the theme changes.
 local laidOut = {}
 local function layoutBar()
     local width, height = barSize()
     if not width then return end
-    local thickness, step = tickThickness(), barSetting("tickStep")
+    local thickness, step, theme = tickThickness(), barSetting("tickStep"), currentTheme()
     if width == laidOut.width and height == laidOut.height and thickness == laidOut.thickness
-            and step == laidOut.step then
+            and step == laidOut.step and theme == laidOut.theme then
         return
     end
     laidOut.width, laidOut.height, laidOut.thickness, laidOut.step = width, height, thickness, step
+    laidOut.theme = theme
     local segments = step > 0 and 100 / step or 0
     for i = 1, math.max(segments - 1, #ticks) do
         local tick = getTick(i)
@@ -351,7 +383,8 @@ local function layoutBar()
             tick:ClearAllPoints()
             tick:SetPoint("TOP", overlay, "TOPLEFT", x, 0)
             tick:SetPoint("BOTTOM", overlay, "BOTTOMLEFT", x, 0)
-            tick:SetWidth(thickness)
+            tick:SetColorTexture(unpack(theme.ticks.color))
+            tick:SetWidth(thickness * theme.ticks.width)
             tick:Show()
         else
             tick:Hide()
@@ -374,10 +407,10 @@ local function layoutBar()
 end
 
 -- Spark at the end of the current XP, a little taller than the bar; hidden at
--- both ends of the bar.
+-- both ends of the bar, and in themes without it.
 local function placeSpark(fraction)
     local width, height = barSize()
-    if not width or fraction <= 0 or fraction >= 1 then
+    if not width or fraction <= 0 or fraction >= 1 or not currentTheme().spark then
         spark:Hide()
         return
     end
@@ -400,16 +433,22 @@ end
 
 -- Fonts of the game: Friz Quadrata (the standard font, like Blizzard's XP bar),
 -- Arial Narrow (for numbers), Morpheus (quest titles, mail) and Skurri (damage).
+-- The game has no plain sans-serif font: Liberation Sans, shaped like Arial,
+-- comes with the addon (SIL Open Font License, Fonts/LiberationSans-LICENSE.txt).
 local FONT_FILES = {
     friz = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",
+    liberation = "Interface\\AddOns\\DailyXPBar\\Fonts\\LiberationSans-Regular.ttf",
     arialn = "Fonts\\ARIALN.TTF",
     morpheus = "Fonts\\MORPHEUS.TTF",
     skurri = "Fonts\\SKURRI.TTF",
 }
 
--- Font, size and ticks, from the settings. The text has a drop shadow rather than
--- an outline, which looks jagged at small sizes.
+-- Theme, font, size and ticks, from the settings. The text has a drop shadow
+-- rather than an outline, which looks jagged at small sizes.
 function ns.applyBarStyle()
+    local theme = currentTheme()
+    for _, fill in ipairs({ restedFill, todayFill, beforeFill }) do fill:SetStatusBarTexture(theme.fill) end
+    applyFrame(theme)
     label:SetFont(FONT_FILES[barSetting("font")], barSetting("fontSize"), "")
     if not label:GetFont() then
         label:SetFontObject(GameFontHighlightSmall)
@@ -435,6 +474,7 @@ function ns.setFrameLevels(base)
     todayFill:SetFrameLevel(base + 2)
     beforeFill:SetFrameLevel(base + 3)
     decor:SetFrameLevel(base + 4)
+    if themeFrame then themeFrame:SetFrameLevel(base + 4) end
     overlay:SetFrameLevel(base + 5)
 end
 

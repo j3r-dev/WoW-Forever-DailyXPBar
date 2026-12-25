@@ -5,6 +5,23 @@ local L = ns.L
 
 local optionsCategory -- category registered in Blizzard's settings
 local optionsError    -- why registration failed, for /dxp diag
+local registered = {} -- [key] = setting registered in the panel
+
+-- A theme was chosen: its font, text size, ticks, height and colors, or the
+-- defaults for those it doesn't give. Set through the panel's settings, so that
+-- their controls show the new values; each of them refreshes the bar.
+local function applyThemePreset(_, theme)
+    local preset = ns.THEMES[theme] and ns.THEMES[theme].preset or {}
+    for _, key in ipairs(ns.THEME_PRESET_KEYS) do
+        local value = preset[key]
+        if value == nil then value = ns.settingDefault(key) end
+        if registered[key] then
+            registered[key]:SetValue(value)
+        else
+            ns.settings[key] = value
+        end
+    end
+end
 
 -- "New day at 05:00 (in 9 h 12 min)"
 local function newDayText()
@@ -36,7 +53,8 @@ local function addBarControl(S, category, entry)
             (S.VarType and S.VarType[varType == "boolean" and "Boolean" or varType == "number" and "Number"
                 or "String"]) or varType,
             entry.name, entry.default)
-        setting:SetValueChangedCallback(ns.refreshBar)
+        registered[entry.key] = setting
+        setting:SetValueChangedCallback(entry.key == "theme" and applyThemePreset or ns.refreshBar)
         if entry.values then
             S.CreateDropdown(category, setting, function()
                 local container = S.CreateControlTextContainer()
@@ -73,6 +91,7 @@ local function registerOptions()
     for _, entry in ipairs(ns.COLOR_SETTINGS) do
         local setting = S.RegisterAddOnSetting(category, entry.variable, entry.key, ns.settings,
             stringType, entry.name, entry.default)
+        registered[entry.key] = setting
         -- Called on every change, including while the color picker's cursor is
         -- being dragged: the bar changes live.
         setting:SetValueChangedCallback(ns.applyColors)

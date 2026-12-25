@@ -8,6 +8,7 @@
 --   LevelTime.lua     play time of each level, in the chat when a level is reached
 --   Rest.lua          rested XP: time until full
 --   Quests.lua        XP of the quests to turn in
+--   Themes.lua        themes of the bar: look, and font and colors to start with
 --   Bar.lua           DailyXPBar's own bar: fills, ticks, colors, text, tooltip
 --   BlizzardBars.lua  placement over Blizzard's status bars, Edit Mode
 --   Options.lua       settings panel (Options > AddOns > DailyXPBar)
@@ -15,8 +16,6 @@
 --   Main.lua          update loop, max level, /dxp commands, events
 local ADDON_NAME, ns = ...
 local L = ns.L
-
-ns.ADDON_NAME = ADDON_NAME
 
 -- Saved variables, set when the addon is loaded (Main.lua):
 --   ns.db       DailyXPBarDB, per character: where today started, XP gained today,
